@@ -1,0 +1,404 @@
+import { goToNavigationPage, goToNextImage, goToPreviousImage } from "./navigation.js";
+import { saveSession, loadSession, getImageInfo, setImageInfo } from "./state.js";
+
+export function createOverlay(publication) {
+    getToolbar(publication);
+    if (loadSession().helpShown)
+        toggleHelpOverlay(true);
+}
+
+function getToolbar(publication) {
+    let toolbar = document.getElementById("image-editor-toolbar");
+    if (!toolbar) {
+        toolbar = document.createElement("aside");
+        toolbar.id = "image-editor-toolbar";
+        toolbar.innerHTML = `
+            <div id="image-editor-info">
+               <span id="image-editor-position"></span>
+               <span id="image-editor-file"></span>
+               <span id="image-editor-status"></span>
+            </div>
+            <div id="image-editor-status-indicator"></div>
+            <button id="image-editor-help-button"> ? </button>
+            <button id="image-editor-minimize-button"> ▼ </button>`;
+        document.body.append(toolbar);
+        if (loadSession().toolbarMinimized) {
+            toolbar.classList.toggle("minimized", true);
+            toolbar.querySelector("#image-editor-minimize-button").textContent = "▲";
+        }
+        const helpButton = document.getElementById("image-editor-help-button");
+        const minimizeButton = document.getElementById("image-editor-minimize-button");
+        helpButton.addEventListener("click", toggleHelpOverlay);
+        minimizeButton.addEventListener("click", toggleToolbarSize(toolbar));
+    }
+    return toolbar;
+}
+
+function toggleToolbarSize(toolbar) {
+    return function() {
+        const minimized = !loadSession().toolbarMinimized;
+        saveSession({toolbarMinimized: minimized});
+        toolbar.classList.toggle("minimized", minimized);
+        toolbar.querySelector("#image-editor-minimize-button").textContent = minimized ? "▲" : "▼";
+    };
+}
+
+/**
+ * Focus the given image. This assumed the right page is already loaded and shown on screen.
+ *
+ * If the given image is null, clear the focus and toolbar.
+ */
+function focusImage(publication) {
+    return async function(image) {
+        document.querySelectorAll(".image-editor-current")
+                .forEach(element => element.classList.remove("image-editor-current"));
+        const toolbar = getToolbar(publication);
+        const position = toolbar.querySelector("#image-editor-position");
+        const file = toolbar.querySelector("#image-editor-file");
+        const status = toolbar.querySelector("#image-editor-status");
+        const indicator = toolbar.querySelector("#image-editor-status-indicator");
+        indicator.classList.remove("needs-action");
+        indicator.classList.remove("complete");
+        indicator.classList.remove("non-tactile");
+        if (image) {
+            const element = document.querySelectorAll("img")[image.index];
+            if (element) {
+                element.classList.add("image-editor-current");
+                element.classList.remove("needs-action");
+                element.classList.remove("complete");
+                element.classList.remove("non-tactile");
+                const state = await getImageInfo(image);
+                if (state.nonTactile)
+                    element.classList.add("non-tactile");
+                else if (state.tactileSource)
+                    element.classList.add("complete");
+                else
+                    element.classList.add("needs-action");
+                // scroll image into view
+                element.focus({preventScroll: true});
+                element.scrollIntoView({
+                    behavior: "smooth",
+                    block: "center",
+                    inline: "nearest"
+                });
+                // update toolbar
+                position.textContent = `Image ${image.globalIndex + 1} / ${publication.getImageCount()}`;
+                file.textContent = publication.getRelativizePath(new URL(element.src));
+                status.textContent = state.nonTactile
+                    ? "Non-tactile"
+                    : state.tactileSource
+                        ? "Has tactile alternative ✓"
+                        : "Needs tactile alternative ⚠";
+                if (state.nonTactile)
+                    indicator.classList.add("non-tactile");
+                else if (state.tactileSource)
+                    indicator.classList.add("complete");
+                else
+                    indicator.classList.add("needs-action");
+            }
+        } else {
+            position.textContent = "";
+            file.textContent = "";
+            status.textContent = "";
+        }
+    };
+}
+
+function toggleHelpOverlay(force = null) {
+    let overlay = document.getElementById("image-editor-help-overlay");
+    if (!overlay) {
+        if (force == false) {
+            saveSession({helpShown: false});
+            return;
+        }
+        overlay = document.createElement("div");
+        overlay.id = "image-editor-help-overlay";
+        overlay.classList.add("image-editor-overlay");
+        overlay.hidden = true;
+        overlay.innerHTML = `
+            <div>
+                <h2>Image editor: commands</h2>
+                <table>
+                    <tr>
+                        <td>? / h</td>
+                        <td>Show/hide help</td>
+                    </tr>
+                    <tr>
+                        <td>n / f / → / ↓</td>
+                        <td>Next image</td>
+                    </tr>
+                    <tr>
+                        <td>Shift + n / f / → / ↓</td>
+                        <td>Next image needing action</td>
+                    </tr>
+                    <tr>
+                        <td>p / b / ← / ↑</td>
+                        <td>Previous image</td>
+                    </tr>
+                    <tr>
+                        <td>Shift + p / b / ← / ↑</td>
+                        <td>Previous image needing action</td>
+                    </tr>
+                    <tr>
+                        <td>Home</td>
+                        <td>Return to navigation page</td>
+                    </tr>
+                    <tr>
+                        <td>Enter</td>
+                        <td>Choose or view tactile alternative</td>
+                    </tr>
+                    <tr>
+                        <td>i</td>
+                        <td>Mark image as non-tactile</td>
+                    </tr>
+                    <tr>
+                        <td>s / e</td>
+                        <td>Export to final eBraille publication</td>
+                    </tr>
+                    <tr>
+                        <td>Esc / q</td>
+                        <td>Close dialog</td>
+                    </tr>
+                </table>
+            </div>`;
+        document.body.append(overlay);
+        overlay.addEventListener("click", event => {
+            if (event.target === overlay)
+                toggleHelpOverlay(false);
+        });
+    }
+    if (force == false || force == true)
+        overlay.hidden = !force;
+    else
+        overlay.hidden = !overlay.hidden;
+    saveSession({helpShown: !overlay.hidden});
+}
+
+let tactileAlternativeDialogShown = false;
+let previewURL = null;
+
+function toggleTactileAlternativeDialog(publication, force = null) {
+    let dialog = document.getElementById("image-editor-tactile-alternative-dialog");
+    if (!dialog) {
+        if (force == false)
+            return;
+        dialog = document.createElement("div");
+        dialog.id = "image-editor-tactile-alternative-dialog";
+        dialog.classList.add("image-editor-overlay");
+        dialog.hidden = true;
+        dialog.innerHTML = `
+            <div>
+                <h2>Tactile alternative</h2>
+                <div>
+                    <div id="image-editor-tactile-alternative-selected-file">
+                        No file selected.
+                    </div>
+                    <input id="image-editor-tactile-alternative-file" type="file" hidden></input>
+                    <label for="image-editor-tactile-alternative-file" class="image-editor-button">
+                        Choose…
+                    </label>
+                </div>
+                <div id="image-editor-tactile-alternative-preview-container"></div>
+                <div class="image-editor-dialog-buttons">
+                    <button id="image-editor-tactile-alternative-remove"> Remove </button>
+                    <button id="image-editor-tactile-alternative-close"> Close </button>
+                </div>
+            </div>`;
+        document.body.append(dialog);
+        const input = dialog.querySelector("#image-editor-tactile-alternative-file");
+        input.addEventListener(
+            "change",
+            async () => {
+                // we know that image is non-null, because we checked it before opening
+                // the dialog, and we know it has not changed because it is a modal dialog
+                const image = loadSession().currentImage;
+                let selectedFile = input.files[0] ?? null;
+                input.value = ""; // otherwise "change" event won't fire the next time
+                                  // when the same file is chosen
+                if (selectedFile)
+                    await attachSelectedFile(image, selectedFile, publication);
+            });
+        dialog.querySelector("#image-editor-tactile-alternative-remove").addEventListener(
+            "click",
+            async () => {
+                const image = loadSession().currentImage;
+                await attachSelectedFile(image, null, publication);
+            });
+        dialog.querySelector("#image-editor-tactile-alternative-close").addEventListener(
+            "click",
+            () => toggleTactileAlternativeDialog(publication, false));
+        dialog.addEventListener("click", event => {
+            if (event.target === dialog)
+                toggleTactileAlternativeDialog(publication, false);
+        });
+    }
+    if (force == false || force == true)
+        dialog.hidden = !force;
+    else
+        dialog.hidden = !dialog.hidden;
+    if (dialog.hidden) {
+        if (previewURL) {
+            URL.revokeObjectURL(previewURL);
+            previewURL = null;
+        }
+    }
+    tactileAlternativeDialogShown = !dialog.hidden;
+    return dialog;
+}
+
+async function attachSelectedFile(image, file, publication) {
+    if (file)
+        await setImageInfo(image, {
+            tactileSource: {
+                name: file.name,
+                type: file.type,
+                // Note that this is a runtime-only property: it is not serializable,
+                // so can not be persisted. The final implementation will actually
+                // store the file to disk.
+                _file: file
+            },
+            nonTactile: false
+        });
+    else
+        await setImageInfo(image, {tactileSource: null});
+    await focusImage(publication)(image);
+    await showTactileAlternative(publication, image);
+}
+
+async function showTactileAlternative(publication, image) {
+    const file = (await getImageInfo(image)).tactileSource;
+    const dialog = toggleTactileAlternativeDialog(publication, true);
+    const previewContainer = dialog.querySelector("#image-editor-tactile-alternative-preview-container");
+    const filename = dialog.querySelector("#image-editor-tactile-alternative-selected-file");
+    const removeButton = dialog.querySelector("#image-editor-tactile-alternative-remove");
+    previewContainer.replaceChildren();
+    if (!file) {
+        filename.textContent = "(none)"; // "No file selected.";
+        removeButton.disabled = true;
+        const message = document.createElement("p");
+        message.className = "image-editor-empty-preview";
+        message.textContent = "No tactile alternative attached.";
+        previewContainer.append(message);
+    } else {
+        filename.textContent = file.name;
+        removeButton.disabled = false;
+        previewURL = URL.createObjectURL(file._file);
+        let element; {
+            if (file.type.startsWith("image/")) {
+                element = document.createElement("img");
+                element.src = previewURL;
+                element.style.maxWidth = "100%";
+            } else {
+                // Includes PDFs and any browser-supported formats.
+                element = document.createElement("iframe");
+                element.src = previewURL;
+                element.style.width = "100%";
+                element.style.height = "500px";
+            }
+        }
+        previewContainer.append(element);
+    }
+}
+
+async function markImageAsNonTactile(image, callback) {
+    await setImageInfo(image, {nonTactile: true});
+    await callback(image);
+}
+
+async function isActionRequired(image) {
+    const state = await getImageInfo(image);
+    return !state.nonTactile && !state.tactileSource;
+}
+
+export function installKeyboard(publication) {
+    document.addEventListener(
+        "keydown",
+        async event => {
+            if (event.target.matches("input, textarea"))
+                return;
+            if (tactileAlternativeDialogShown) {
+                switch (event.key) {
+                case "Escape":
+                case "q":
+                    toggleTactileAlternativeDialog(publication, false);
+                    break;
+                }
+            } else {
+                switch (event.key) {
+                case "ArrowRight":
+                case "ArrowDown":
+                case "ArrowLeft":
+                case "ArrowUp":
+                    event.preventDefault();
+                    break;
+                }
+                switch (event.key) {
+                case "?":
+                case "h":
+                    toggleHelpOverlay();
+                    break;
+                case "n":
+                case "f":
+                case "ArrowRight":
+                case "ArrowDown":
+                    if (!event.shiftKey) {
+                        if (!(await goToNextImage(publication, focusImage(publication))))
+                            window.alert("No next image");
+                        break;
+                    }
+                case "N":
+                case "F":
+                    if (!(await goToNextImage(publication,
+                                              focusImage(publication),
+                                              isActionRequired)))
+                        window.alert("No next image needing action");
+                    break;
+                case "p":
+                case "b":
+                case "ArrowLeft":
+                case "ArrowUp":
+                    if (!event.shiftKey) {
+                        if (!(await goToPreviousImage(publication, focusImage(publication))))
+                            window.alert("No previous image");
+                        break;
+                    }
+                case "P":
+                case "B":
+                    if (!(await goToPreviousImage(publication,
+                                                  focusImage(publication),
+                                                  isActionRequired)))
+                        window.alert("No previous image needing action");
+                    break;
+                case "Enter": {
+                    const image = loadSession().currentImage;
+                    if (image)
+                        await showTactileAlternative(publication, image);
+                    else
+                        window.alert("Not at an image");
+                    break;
+                }
+                case "i":
+                    const image = loadSession().currentImage;
+                    if (image)
+                        await markImageAsNonTactile(image, focusImage(publication));
+                    else
+                        window.alert("Not at an image");
+                    break;
+                case "s":
+                case "e":
+                    window.alert("This is a mock-up. The final implementation will present a "
+                                 + "download with the final eBraille publication.");
+                    break;
+                case "Home":
+                    await goToNavigationPage(publication, focusImage(publication));
+                    break;
+                // FIXME: alternative way to close dialogs: clock in around around dialog
+                case "Escape":
+                case "q":
+                    toggleHelpOverlay(false);
+                    break;
+                }
+            }
+        }
+    );
+}
