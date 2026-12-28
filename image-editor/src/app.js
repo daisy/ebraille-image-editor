@@ -1,16 +1,29 @@
-import { discoverPublication } from "./publication.js";
+import { discoverPublication, getPublicationRoot } from "./publication.js";
 import { createOverlay, installKeyboard } from "./ui.js";
 import { installPageLoader } from "./page-loader.js";
+import { loadTactileState, openPublication, canCloseWindow } from "./io.js";
+import { clearDirty } from "./state.js";
 
 let started = false;
 
 async function initApp() {
+    let publication;
+    try {
+        publication = await discoverPublication();
+    } catch (e) {
+        const btn = document.getElementById("open-publication");
+        if (btn)
+            btn.addEventListener("click", () => openPublication());
+        return;
+    }
     ensureEditorCSS();
-    const publication = await discoverPublication();
-    document.title = publication.title;
+    await loadTactileState(publication);
+    clearDirty();
+    document.title = publication.title + " - " + getPublicationRoot();
     createOverlay(publication);
     installKeyboard(publication);
     installPageLoader(publication);
+    window.confirmClose = () => canCloseWindow(publication);
     started = true;
 }
 

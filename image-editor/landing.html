@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>eBraille Image Editor</title>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 90vh;
+      margin: 0;
+      color: #333;
+    }
+    h1 { font-weight: 300; margin-bottom: 0.5em; }
+    p { color: #666; margin-bottom: 2em; }
+    button {
+      padding: 0.8em 2em;
+      font-size: 1.1em;
+      cursor: pointer;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      background: #f8f8f8;
+    }
+    button:hover { background: #eee; }
+  </style>
+</head>
+<body>
+  <h1>eBraille Image Editor</h1>
+  <p>Open an eBraille publication to begin editing.</p>
+  <button id="open-publication">Open publication...</button>
+</body>
+</html>

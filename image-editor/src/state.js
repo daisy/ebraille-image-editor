@@ -33,9 +33,8 @@ export function loadSession() {
     return storedSession;
 }
 
-// FIXME: The state is currently stored in memory. This is not ideal because work can
-// easily get lost this way. In the final implementation it should be replaced with a
-// IndexedDBStorage or a FileStorage.
+// FIXME: Replace MemoryStorage with a FileStorage that auto-persists to disk.
+// That would make the explicit save command unnecessary (autosave).
 class MemoryStorage {
 
     constructor() {
@@ -77,4 +76,12 @@ export async function getImageInfo(image) {
 
 export async function setImageInfo(image, info) {
     storedEditorState.setImageInfo(image, info);
+    dirty = true;
 }
+
+let dirty = false;
+
+export function isDirty() { return dirty; }
+export function clearDirty() { dirty = false; }
+
+

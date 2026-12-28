@@ -1,3 +1,11 @@
+export function getPublicationURL() {
+    return window.location.href; // window.location still points to the original page: index.html
+}
+
+export function getPublicationRoot() {
+    return decodeURIComponent(new URL("./", getPublicationURL()).pathname);
+}
+
 let cachedPublication;
 
 /**
@@ -11,7 +19,7 @@ export async function discoverPublication() {
         const pubLink = document.querySelector('link[rel="publication"]');
         if (!pubLink)
             throw new Error('No <link rel="publication"> found');
-        const opfURL = new URL(pubLink.getAttribute('href'), window.location);
+        const opfURL = new URL(pubLink.getAttribute('href'), getPublicationURL());
         const opfPath = decodeURIComponent(opfURL.pathname);
         const opfDir = opfPath.substring(0, opfPath.lastIndexOf('/') + 1);
         const opfXml = await window.electronAPI.readFile(opfPath);

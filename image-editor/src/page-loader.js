@@ -52,6 +52,10 @@ export async function openPage(url) {
     }
     base.href = url.href;
     document.body.replaceChildren(...newDocument.body.childNodes);
+    document.querySelectorAll("picture > source[srcset]").forEach(source => {
+        source.setAttribute("data-srcset", source.getAttribute("srcset"));
+        source.removeAttribute("srcset");
+    });
     // The new page is now displayed. Now recreate the overlay and reinstall the keyboard
     // handler.
     window.dispatchEvent(new Event("image-editor-page-loaded"));

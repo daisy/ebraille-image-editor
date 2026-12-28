@@ -1,5 +1,7 @@
 import { goToNavigationPage, goToNextImage, goToPreviousImage } from "./navigation.js";
 import { saveSession, loadSession, getImageInfo, setImageInfo } from "./state.js";
+import { getPublicationRoot } from "./publication.js";
+import { closePublication, savePublication } from "./io.js";
 
 export function createOverlay(publication) {
     getToolbar(publication);
@@ -152,8 +154,12 @@ function toggleHelpOverlay(force = null) {
                         <td>Mark image as non-tactile</td>
                     </tr>
                     <tr>
-                        <td>s / e</td>
-                        <td>Export to final eBraille publication</td>
+                        <td>s / Ctrl + s</td>
+                        <td>Save</td>
+                    </tr>
+                    <tr>
+                        <td>q</td>
+                        <td>Close publication</td>
                     </tr>
                     <tr>
                         <td>Esc / q</td>
@@ -193,10 +199,9 @@ function toggleTactileAlternativeDialog(publication, force = null) {
                     <div id="image-editor-tactile-alternative-selected-file">
                         No file selected.
                     </div>
-                    <input id="image-editor-tactile-alternative-file" type="file" hidden></input>
-                    <label for="image-editor-tactile-alternative-file" class="image-editor-button">
-                        Choose…
-                    </label>
+                    <button id="image-editor-tactile-alternative-choose" class="image-editor-button">
+                        Choose...
+                    </button>
                 </div>
                 <div id="image-editor-tactile-alternative-preview-container"></div>
                 <div class="image-editor-dialog-buttons">
@@ -205,18 +210,21 @@ function toggleTactileAlternativeDialog(publication, force = null) {
                 </div>
             </div>`;
         document.body.append(dialog);
-        const input = dialog.querySelector("#image-editor-tactile-alternative-file");
-        input.addEventListener(
-            "change",
+        dialog.querySelector("#image-editor-tactile-alternative-choose").addEventListener(
+            "click",
             async () => {
-                // we know that image is non-null, because we checked it before opening
-                // the dialog, and we know it has not changed because it is a modal dialog
+                const result = await window.electronAPI.showOpenDialog({
+                    properties: ["openFile"],
+                    title: "Choose tactile alternative",
+                    filters: [
+                        { name: "Tactile graphics", extensions: ["jpg", "jpeg", "png", "svg", "pdf"] }
+                    ]
+                });
+                if (result.canceled || !result.filePaths.length)
+                    return;
+                const filePath = result.filePaths[0];
                 const image = loadSession().currentImage;
-                let selectedFile = input.files[0] ?? null;
-                input.value = ""; // otherwise "change" event won't fire the next time
-                                  // when the same file is chosen
-                if (selectedFile)
-                    await attachSelectedFile(image, selectedFile, publication);
+                await attachSelectedFile(image, filePath, publication);
             });
         dialog.querySelector("#image-editor-tactile-alternative-remove").addEventListener(
             "click",
@@ -236,31 +244,22 @@ function toggleTactileAlternativeDialog(publication, force = null) {
         dialog.hidden = !force;
     else
         dialog.hidden = !dialog.hidden;
-    if (dialog.hidden) {
-        if (previewURL) {
-            URL.revokeObjectURL(previewURL);
-            previewURL = null;
-        }
-    }
+    if (dialog.hidden)
+        previewURL = null;
     tactileAlternativeDialogShown = !dialog.hidden;
     return dialog;
 }
 
-async function attachSelectedFile(image, file, publication) {
-    if (file)
+async function attachSelectedFile(image, filePath, publication) {
+    if (filePath) {
+        const name = filePath.split("/").pop();
         await setImageInfo(image, {
-            tactileSource: {
-                name: file.name,
-                type: file.type,
-                // Note that this is a runtime-only property: it is not serializable,
-                // so can not be persisted. The final implementation will actually
-                // store the file to disk.
-                _file: file
-            },
+            tactileSource: { name, filePath },
             nonTactile: false
         });
-    else
+    } else {
         await setImageInfo(image, {tactileSource: null});
+    }
     await focusImage(publication)(image);
     await showTactileAlternative(publication, image);
 }
@@ -282,9 +281,10 @@ async function showTactileAlternative(publication, image) {
     } else {
         filename.textContent = file.name;
         removeButton.disabled = false;
-        previewURL = URL.createObjectURL(file._file);
+        previewURL = "file://" + file.filePath;
+        const type = guessMediaType(file.name);
         let element; {
-            if (file.type.startsWith("image/")) {
+            if (type && type.startsWith("image/")) {
                 element = document.createElement("img");
                 element.src = previewURL;
                 element.style.maxWidth = "100%";
@@ -303,6 +303,17 @@ async function showTactileAlternative(publication, image) {
 async function markImageAsNonTactile(image, callback) {
     await setImageInfo(image, {nonTactile: true});
     await callback(image);
+}
+
+function guessMediaType(name) {
+    const ext = name.split(".").pop().toLowerCase();
+    return {
+        png: "image/png",
+        jpg: "image/jpeg",
+        jpeg: "image/jpeg",
+        svg: "image/svg+xml",
+        pdf: "application/pdf"
+    }[ext];
 }
 
 async function isActionRequired(image) {
@@ -324,6 +335,11 @@ export function installKeyboard(publication) {
                     break;
                 }
             } else {
+                if ((event.ctrlKey || event.metaKey) && event.key === "s") {
+                    event.preventDefault();
+                    await savePublication(publication);
+                    return;
+                }
                 switch (event.key) {
                 case "ArrowRight":
                 case "ArrowDown":
@@ -386,16 +402,20 @@ export function installKeyboard(publication) {
                     break;
                 case "s":
                 case "e":
-                    window.alert("This is a mock-up. The final implementation will present a "
-                                 + "download with the final eBraille publication.");
+                    await savePublication(publication);
                     break;
                 case "Home":
                     await goToNavigationPage(publication, focusImage(publication));
                     break;
-                // FIXME: alternative way to close dialogs: clock in around around dialog
+                // FIXME: alternative way to close dialogs: click in area around dialog
                 case "Escape":
-                case "q":
                     toggleHelpOverlay(false);
+                    break;
+                case "q":
+                    if (loadSession().helpShown)
+                        toggleHelpOverlay(false);
+                    else
+                        await closePublication(publication);
                     break;
                 }
             }

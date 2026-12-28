@@ -1,5 +1,6 @@
 import { loadSession, saveSession } from "./state.js";
 import { openPage } from "./page-loader.js";
+import { getPublicationURL } from "./publication.js";
 
 /**
  * Select and highlight the specified image, possibly after loading the correct page.
@@ -59,7 +60,7 @@ export async function goToPreviousImage(publication, callback, predicate = () =>
  * Display the navigation page
  */
 export async function goToNavigationPage(publication, callback) {
-    await openPage(new URL(window.location.href)); // window.location still points to the original page: index.html
+    await openPage(new URL(getPublicationURL()));
     saveSession({
         currentImage: null,
         currentDocument: null
