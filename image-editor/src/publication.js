@@ -1,30 +1,48 @@
 let cachedPublication;
 
 /**
- * Given the root directory (URL) of the EPUB, get all the required information about the
- * publication (such as location of images).
+ * Discover the publication by reading <link rel="publication"> from the navigation
+ * document, then parsing the OPF to get the spine and scanning each spine document
+ * for images.
  */
 export async function discoverPublication() {
     // compute only once because the EPUB is expected to not be changed
     if (!cachedPublication) {
-
-        // get parent directory of index.html
-        const root = new URL("./", window.location.href).href;
-        cachedPublication = new PublicationModel(
-            new URL("ebraille/package.opf", root),
-            {
-                spine: [
-                    {
-                        href: "chapter1.html",
-                        images: 2
-                    },
-                    {
-                        href: "chapter2.html",
-                        images: 1
-                    }
-                ]
+        const pubLink = document.querySelector('link[rel="publication"]');
+        if (!pubLink)
+            throw new Error('No <link rel="publication"> found');
+        const opfURL = new URL(pubLink.getAttribute('href'), window.location);
+        const opfPath = decodeURIComponent(opfURL.pathname);
+        const opfDir = opfPath.substring(0, opfPath.lastIndexOf('/') + 1);
+        const opfXml = await window.electronAPI.readFile(opfPath);
+        const opfDoc = new DOMParser().parseFromString(opfXml, 'application/xml');
+        const OPF_NS = 'http://www.idpf.org/2007/opf';
+        const DC_NS = 'http://purl.org/dc/elements/1.1/';
+        const titleEls = opfDoc.getElementsByTagNameNS(DC_NS, 'title');
+        const title = titleEls.length > 0 ? titleEls[0].textContent : 'Publication';
+        const manifest = {};
+        for (const item of opfDoc.getElementsByTagNameNS(OPF_NS, 'item')) {
+            manifest[item.getAttribute('id')] = {
+                href: item.getAttribute('href'),
+                mediaType: item.getAttribute('media-type')
+            };
+        }
+        const spineItems = [];
+        for (const itemref of opfDoc.getElementsByTagNameNS(OPF_NS, 'itemref')) {
+            const id = itemref.getAttribute('idref');
+            const item = manifest[id];
+            if (item) {
+                const docPath = window.electronAPI.pathJoin(opfDir, item.href);
+                const html = await window.electronAPI.readFile(docPath);
+                const doc = new DOMParser().parseFromString(html, 'text/html');
+                const imageCount = doc.querySelectorAll('img').length;
+                spineItems.push({
+                    href: item.href,
+                    images: imageCount
+                });
             }
-        );
+        }
+        cachedPublication = new PublicationModel(opfURL, { title, spine: spineItems });
     }
     return cachedPublication;
 }
@@ -33,6 +51,7 @@ class PublicationModel {
 
     constructor(opfLocation, opfData) {
         this.opfLocation = opfLocation;
+        this.title = opfData.title || "Publication";
         this.documents = [];
         this.images = [];
         let i = 0;

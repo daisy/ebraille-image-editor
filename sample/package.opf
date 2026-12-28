@@ -6,11 +6,11 @@
         <dc:language>en</dc:language>
     </metadata>
     <manifest>
-        <item id="ch1" href="chapter1.html" media-type="application/xhtml+xml"/>
-        <item id="ch2" href="chapter2.html" media-type="application/xhtml+xml"/>
-        <item id="img1" href="images/image1.png" media-type="image/png"/>
-        <item id="img2" href="images/image2.png" media-type="image/png"/>
-        <item id="img3" href="images/image3.png" media-type="image/png"/>
+        <item id="ch1" href="ebraille/chapter1.html" media-type="application/xhtml+xml"/>
+        <item id="ch2" href="ebraille/chapter2.html" media-type="application/xhtml+xml"/>
+        <item id="img1" href="ebraille/images/image1.png" media-type="image/png"/>
+        <item id="img2" href="ebraille/images/image2.png" media-type="image/png"/>
+        <item id="img3" href="ebraille/images/image3.png" media-type="image/png"/>
     </manifest>
     <spine>
         <itemref idref="ch1"/>

@@ -59,7 +59,7 @@ export async function goToPreviousImage(publication, callback, predicate = () =>
  * Display the navigation page
  */
 export async function goToNavigationPage(publication, callback) {
-    await openPage(window.location); // window.location still points to the original page: index.html
+    await openPage(new URL(window.location.href)); // window.location still points to the original page: index.html
     saveSession({
         currentImage: null,
         currentDocument: null

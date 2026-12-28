@@ -4,6 +4,16 @@ import { installPageLoader } from "./page-loader.js";
 
 let started = false;
 
+async function initApp() {
+    ensureEditorCSS();
+    const publication = await discoverPublication();
+    document.title = publication.title;
+    createOverlay(publication);
+    installKeyboard(publication);
+    installPageLoader();
+    started = true;
+}
+
 async function startImageEditor() {
     ensureEditorCSS();
     const publication = await discoverPublication();
@@ -20,16 +30,18 @@ function ensureEditorCSS() {
         return;
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = new URL("image-editor/css/ui.css", window.location).href;
+    link.href = window.electronAPI.editorURL + "/ui.css";
     link.dataset.imageEditor = "";
     document.head.append(link);
 }
 
-// create overlay and install keyboard handler
+// initial startup
+// (The script is injected by Electron after the DOM is ready, so
+// document.readyState should never be "loading" here.)
 if (document.readyState === "loading")
-    document.addEventListener("DOMContentLoaded", startImageEditor);
+    document.addEventListener("DOMContentLoaded", initApp);
 else
-    startImageEditor();
+    initApp();
 
 // recreate overlay whenever a new page is loaded
 window.addEventListener(

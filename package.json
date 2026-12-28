@@ -1,0 +1,10 @@
+{
+  "main": "image-editor/main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "esbuild": "^0.28.1"
+  }
+}
