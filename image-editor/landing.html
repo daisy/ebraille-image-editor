@@ -25,11 +25,43 @@
       background: #f8f8f8;
     }
     button:hover { background: #eee; }
+    #recent-publications {
+      margin-top: 2em;
+      width: 100%;
+      max-width: 500px;
+    }
+    #recent-publications h2 {
+      font-weight: 300;
+      font-size: 1.1em;
+      color: #666;
+      border-bottom: 1px solid #eee;
+      padding-bottom: 0.3em;
+    }
+    #recent-publications ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    #recent-publications li {
+      padding: 0.6em 0.8em;
+      cursor: pointer;
+      border-radius: 4px;
+    }
+    #recent-publications li:hover { background: #f0f0f0; }
+    .recent-title { font-weight: 500; }
+    .recent-path {
+      font-size: 0.85em;
+      color: #888;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
   </style>
 </head>
 <body>
   <h1>eBraille Image Editor</h1>
   <p>Open an eBraille publication to begin editing.</p>
   <button id="open-publication">Open publication...</button>
+  <div id="recent-publications"></div>
 </body>
 </html>

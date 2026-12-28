@@ -1,7 +1,8 @@
 import { goToNavigationPage, goToNextImage, goToPreviousImage } from "./navigation.js";
 import { saveSession, loadSession, getImageInfo, setImageInfo } from "./state.js";
 import { getPublicationRoot } from "./publication.js";
-import { closePublication, savePublication } from "./io.js";
+import { closePublication, savePublication,
+         getRecentPublications } from "./io.js";
 
 export function createOverlay(publication) {
     getToolbar(publication);
@@ -319,6 +320,41 @@ function guessMediaType(name) {
 async function isActionRequired(image) {
     const state = await getImageInfo(image);
     return !state.nonTactile && !state.tactileSource;
+}
+
+export async function showRecentPublications() {
+    const container = document.getElementById("recent-publications");
+    if (!container) return;
+    const recent = getRecentPublications();
+    if (recent.length === 0) return;
+    const checks = await Promise.all(
+        recent.map(e => window.electronAPI.pathExists(e.path)));
+    const valid = recent.filter((_, i) => checks[i]);
+    if (valid.length !== recent.length)
+        localStorage.setItem("image-editor-recent", JSON.stringify(valid));
+    if (valid.length === 0) return;
+    const heading = document.createElement("h2");
+    heading.textContent = "Recent";
+    container.appendChild(heading);
+    const list = document.createElement("ul");
+    for (const entry of valid) {
+        const li = document.createElement("li");
+        li.addEventListener("click", () => {
+            window.location.href = "file://" + entry.path;
+        });
+        const title = document.createElement("div");
+        title.className = "recent-title";
+        title.textContent = entry.title
+            || entry.path.split("/").slice(-2, -1)[0]
+            || "Untitled";
+        li.appendChild(title);
+        const pathDiv = document.createElement("div");
+        pathDiv.className = "recent-path";
+        pathDiv.textContent = entry.path.replace(/\/[^/]+$/, "");
+        li.appendChild(pathDiv);
+        list.appendChild(li);
+    }
+    container.appendChild(list);
 }
 
 export function installKeyboard(publication) {

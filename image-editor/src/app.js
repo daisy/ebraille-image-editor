@@ -1,7 +1,8 @@
 import { discoverPublication, getPublicationRoot } from "./publication.js";
-import { createOverlay, installKeyboard } from "./ui.js";
+import { createOverlay, installKeyboard, showRecentPublications } from "./ui.js";
 import { installPageLoader } from "./page-loader.js";
-import { loadTactileState, openPublication, canCloseWindow } from "./io.js";
+import { loadTactileState, openPublication, canCloseWindow,
+         addRecentPublication } from "./io.js";
 import { clearDirty } from "./state.js";
 
 let started = false;
@@ -14,11 +15,14 @@ async function initApp() {
         const btn = document.getElementById("open-publication");
         if (btn)
             btn.addEventListener("click", () => openPublication());
+        showRecentPublications();
         return;
     }
     ensureEditorCSS();
     await loadTactileState(publication);
     clearDirty();
+    addRecentPublication(
+        decodeURIComponent(window.location.pathname), publication.title);
     document.title = publication.title + " - " + getPublicationRoot();
     createOverlay(publication);
     installKeyboard(publication);

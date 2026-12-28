@@ -3,6 +3,26 @@ import { getPublicationRoot } from "./publication.js";
 
 let savedPath = null;
 
+const RECENT_KEY = "image-editor-recent";
+const MAX_RECENT = 10;
+
+export function getRecentPublications() {
+    try {
+        return JSON.parse(localStorage.getItem(RECENT_KEY)) || [];
+    } catch {
+        return [];
+    }
+}
+
+export function addRecentPublication(filePath, title) {
+    let recent = getRecentPublications();
+    recent = recent.filter(r => r.path !== filePath);
+    recent.unshift({ path: filePath, title });
+    if (recent.length > MAX_RECENT)
+        recent.length = MAX_RECENT;
+    localStorage.setItem(RECENT_KEY, JSON.stringify(recent));
+}
+
 export async function loadTactileState(publication) {
     const pubRoot = getPublicationRoot();
     let found = false;
@@ -214,6 +234,10 @@ async function writeSave(publication, outputDir) {
         await window.electronAPI.writeFile(
             editorMetaPath,
             JSON.stringify({ nonTactile: nonTactilePaths }, null, 2));
+    const entryRelative = decodeURIComponent(
+        window.location.pathname).substring(pubRoot.length);
+    addRecentPublication(
+        window.electronAPI.pathJoin(outputDir, entryRelative), publication.title);
     clearDirty();
     window.alert("Saved: " + outputDir);
 }
