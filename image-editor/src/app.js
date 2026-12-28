@@ -10,7 +10,7 @@ async function initApp() {
     document.title = publication.title;
     createOverlay(publication);
     installKeyboard(publication);
-    installPageLoader();
+    installPageLoader(publication);
     started = true;
 }
 
@@ -20,7 +20,7 @@ async function startImageEditor() {
     createOverlay(publication);
     if (!started) {
         installKeyboard(publication);
-        installPageLoader();
+        installPageLoader(publication);
         started = true;
     }
 }

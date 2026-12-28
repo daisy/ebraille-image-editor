@@ -3,14 +3,14 @@ import { saveSession } from "./state.js";
 /**
  * Intercept clicks on internal links to continue the application when new pages are loaded.
  */
-export function installPageLoader() {
+export function installPageLoader(publication) {
     document.addEventListener(
         "click",
         async event => {
             const link = event.target.closest("a");
             if (!link)
                 return;
-            if (!isInternalLink(link))
+            if (!isInternalLink(link, publication))
                 return;
             event.preventDefault();
             // openPage() will change link.href, so store URL to variable
@@ -24,8 +24,12 @@ export function installPageLoader() {
     );
 }
 
-function isInternalLink(link) {
-    return link.href.endsWith(".html");
+function isInternalLink(link, publication) {
+    const attr = link.getAttribute("href");
+    if (!attr || attr.startsWith("#"))
+        return false;
+    const target = link.href.split("#")[0];
+    return publication.documents.includes(target);
 }
 
 async function getDocument(url) {
