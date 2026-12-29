@@ -6,7 +6,24 @@ export function getPublicationRoot() {
     return decodeURIComponent(new URL("./", getPublicationURL()).pathname);
 }
 
+import { getImageInfo } from "./state.js";
+
 let cachedPublication;
+
+export async function incompleteImages(publication) {
+    const noAction = [];
+    const noTactile = [];
+    for (const image of publication.images) {
+        const info = await getImageInfo(image);
+        if (info.tactileSource || info.nonTactile)
+            continue;
+        if (info.altText)
+            noTactile.push(image);
+        else
+            noAction.push(image);
+    }
+    return { noAction, noTactile };
+}
 
 /**
  * Discover the publication by reading <link rel="publication"> from the navigation

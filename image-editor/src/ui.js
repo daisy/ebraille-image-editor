@@ -1,8 +1,40 @@
 import { goToNavigationPage, goToNextImage, goToPreviousImage } from "./navigation.js";
 import { saveSession, loadSession, getImageInfo, setImageInfo } from "./state.js";
-import { getPublicationRoot } from "./publication.js";
+import { getPublicationRoot, incompleteImages } from "./publication.js";
 import { closePublication, savePublication, exportPublication,
          openPublication, getRecentPublications } from "./io.js";
+
+async function confirmExport(publication) {
+    const { noAction, noTactile } = await incompleteImages(publication);
+    if (noAction.length > 0) {
+        const n = noAction.length;
+        const result = await window.electronAPI.showMessageBox({
+            type: "warning",
+            message: n === 1
+                ? "1 image has no tactile alternative, alt text,"
+                    + " or non-tactile marking."
+                : n + " images have no tactile alternative, alt text,"
+                    + " or non-tactile marking.",
+            buttons: ["Export Anyway", "Cancel"],
+            defaultId: 1,
+            cancelId: 1
+        });
+        if (result.response === 1) return;
+    } else if (noTactile.length > 0) {
+        const n = noTactile.length;
+        const result = await window.electronAPI.showMessageBox({
+            type: "warning",
+            message: n === 1
+                ? "1 image has alt text but no tactile alternative."
+                : n + " images have alt text but no tactile alternative.",
+            buttons: ["Export Anyway", "Cancel"],
+            defaultId: 1,
+            cancelId: 1
+        });
+        if (result.response === 1) return;
+    }
+    await exportPublication(publication);
+}
 
 export function createOverlay(publication) {
     getToolbar(publication);
@@ -254,7 +286,7 @@ function getToolbar(publication) {
             case "help": toggleHelpOverlay(); break;
             case "open": await openPublication(); break;
             case "save": await savePublication(publication); break;
-            case "export": await exportPublication(publication); break;
+            case "export": await confirmExport(publication); break;
             case "close": await closePublication(publication); break;
             }
         });
@@ -741,7 +773,7 @@ export function installKeyboard(publication) {
                     await savePublication(publication);
                     break;
                 case "e":
-                    await exportPublication(publication);
+                    await confirmExport(publication);
                     break;
                 case "Home":
                     await goToNavigationPage(publication, focusImage(publication));
