@@ -176,6 +176,99 @@ export async function saveAsPublication(publication) {
     return saveAsDirImpl(publication);
 }
 
+export async function exportPublication(publication) {
+    const formatResult = await window.electronAPI.showMessageBox({
+        type: "question",
+        message: "Choose format",
+        buttons: ["Directory", "ZIP", "Cancel"],
+        defaultId: 0,
+        cancelId: 2
+    });
+    if (formatResult.response === 2) return;
+    const keepResult = await window.electronAPI.showMessageBox({
+        type: "question",
+        message: "Keep original images?",
+        detail: "Keeping originals preserves the visual fallback for readers"
+            + " that do not support tactile alternatives.",
+        buttons: ["Keep", "Drop", "Cancel"],
+        defaultId: 0,
+        cancelId: 2
+    });
+    if (keepResult.response === 2) return;
+    const keepOriginals = keepResult.response === 0;
+    const opts = { keepOriginals, includeMeta: false };
+    if (formatResult.response === 1)
+        return exportAsZip(publication, opts);
+    return exportAsDir(publication, opts);
+}
+
+async function exportAsDir(publication, opts) {
+    const pubRoot = getPublicationRoot();
+    const baseDir = savedPath
+        ? window.electronAPI.pathJoin(savedPath, "..")
+        : window.electronAPI.pathJoin(pubRoot, "..");
+    let defaultPath = window.electronAPI.pathJoin(
+        baseDir, publication.title || "publication");
+    if (await window.electronAPI.pathExists(defaultPath))
+        defaultPath = baseDir;
+    for (;;) {
+        const dirResult = await window.electronAPI.showSaveDialog({
+            title: "Export eBraille publication...",
+            buttonLabel: "Export",
+            defaultPath
+        });
+        if (dirResult.canceled)
+            return;
+        if (dirResult.filePath.startsWith(pubRoot)) {
+            await window.electronAPI.showMessageBox({
+                type: "error",
+                message: "Cannot export inside the source publication.",
+                detail: "Choose a location outside the publication directory."
+            });
+            continue;
+        }
+        if (await window.electronAPI.pathExists(dirResult.filePath)) {
+            await window.electronAPI.showMessageBox({
+                type: "error",
+                message: "\"" + dirResult.filePath.split("/").pop() + "\" already exists.",
+                detail: "Choose a different name."
+            });
+            continue;
+        }
+        await writePublicationToDir(publication, dirResult.filePath,
+            { ...opts, forDirectory: true });
+        window.alert("Exported: " + dirResult.filePath);
+        return;
+    }
+}
+
+async function exportAsZip(publication, opts) {
+    const pubRoot = getPublicationRoot();
+    const baseDir = savedPath
+        ? window.electronAPI.pathJoin(savedPath, "..")
+        : window.electronAPI.pathJoin(pubRoot, "..");
+    const defaultPath = window.electronAPI.pathJoin(
+        baseDir, (publication.title || "publication") + ".zip");
+    const result = await window.electronAPI.showSaveDialog({
+        title: "Export eBraille publication as ZIP...",
+        buttonLabel: "Export",
+        defaultPath,
+        filters: [{ name: "eBraille ZIP", extensions: ["zip"] }]
+    });
+    if (result.canceled)
+        return;
+    const tempDir = await window.electronAPI.createTempDir();
+    try {
+        await writePublicationToDir(publication, tempDir, opts);
+        const opfRelative = decodeURIComponent(
+            publication.opfLocation.pathname).substring(pubRoot.length);
+        await window.electronAPI.createZip(tempDir, result.filePath, opfRelative);
+    } finally {
+        await window.electronAPI.removeDir(tempDir);
+    }
+    window.alert("Exported: " + result.filePath);
+}
+
 async function saveAsDirImpl(publication) {
     const pubRoot = getPublicationRoot();
     const baseDir = savedPath
@@ -236,12 +329,10 @@ async function saveAsZipImpl(publication) {
     await writeZipSave(publication, savedPath);
 }
 
-async function writePublicationToDir(publication, outputDir) {
+async function writePublicationToDir(publication, outputDir,
+                                    { keepOriginals = true, includeMeta = true,
+                                      forDirectory = false } = {}) {
     const pubRoot = getPublicationRoot();
-    if (pubRoot !== outputDir) {
-        await window.electronAPI.removeDir(outputDir);
-        await window.electronAPI.copyDir(pubRoot, outputDir);
-    }
     const { modifications, nonTactilePaths } = await collectModifications(publication, pubRoot);
     const allOriginalPaths = modifications.flatMap(m => m.entries.map(e => e.originalRelative));
     const tactileDir = tactileDirFor(allOriginalPaths);
@@ -252,6 +343,25 @@ async function writePublicationToDir(publication, outputDir) {
                 ? e.info.tactileSource.name
                 : e.image.globalIndex + "_" + e.info.tactileSource.name;
         }
+    const exclude = !keepOriginals ? allOriginalPaths : [];
+    if (!includeMeta)
+        exclude.push("META-INF/image-editor.json");
+    if (forDirectory) {
+        exclude.push("mimetype");
+        const containerPath = window.electronAPI.pathJoin(
+            pubRoot, "META-INF", "container.xml");
+        if (await window.electronAPI.pathExists(containerPath)) {
+            const xml = await window.electronAPI.readFile(containerPath);
+            const rootfiles = xml.match(/<rootfile[\s>]/g);
+            if (!rootfiles || rootfiles.length <= 1)
+                exclude.push("META-INF/container.xml");
+        }
+    }
+    if (pubRoot !== outputDir) {
+        await window.electronAPI.removeDir(outputDir);
+        await window.electronAPI.copyDir(pubRoot, outputDir,
+            exclude.length > 0 ? exclude : undefined);
+    }
     for (const { docRelative, doc, entries } of modifications) {
         for (const { info, imgElement, inPicture, tactileName } of entries) {
             const tactileRelative = tactileDir + "/" + tactileName;
@@ -283,17 +393,19 @@ async function writePublicationToDir(publication, outputDir) {
         await window.electronAPI.writeFile(outputDocPath, serialized);
     }
     await updateOpf(publication, pubRoot, outputDir, modifications, tactileDir);
-    const editorMetaPath = window.electronAPI.pathJoin(
-        outputDir, "META-INF", "image-editor.json");
-    const metaContent = {};
-    if (nonTactilePaths.length > 0)
-        metaContent.nonTactile = nonTactilePaths;
-    await window.electronAPI.writeFile(
-        editorMetaPath, JSON.stringify(metaContent, null, 2));
+    if (includeMeta) {
+        const editorMetaPath = window.electronAPI.pathJoin(
+            outputDir, "META-INF", "image-editor.json");
+        const metaContent = {};
+        if (nonTactilePaths.length > 0)
+            metaContent.nonTactile = nonTactilePaths;
+        await window.electronAPI.writeFile(
+            editorMetaPath, JSON.stringify(metaContent, null, 2));
+    }
 }
 
 async function writeSave(publication, outputDir) {
-    await writePublicationToDir(publication, outputDir);
+    await writePublicationToDir(publication, outputDir, { forDirectory: true });
     const pubRoot = getPublicationRoot();
     const entryRelative = decodeURIComponent(
         window.location.pathname).substring(pubRoot.length);

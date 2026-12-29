@@ -162,4 +162,18 @@ ipcMain.handle('copy-dir', async (_event, src, dest, exclude) => {
         force: true,
         filter: excludeSet ? (filePath) => !excludeSet.has(filePath) : undefined
     });
+    if (excludeSet) {
+        const removeEmpty = async (dir) => {
+            const entries = await fs.promises.readdir(dir, { withFileTypes: true });
+            for (const entry of entries)
+                if (entry.isDirectory())
+                    await removeEmpty(path.join(dir, entry.name));
+            if ((await fs.promises.readdir(dir)).length === 0)
+                await fs.promises.rmdir(dir);
+        };
+        const entries = await fs.promises.readdir(dest, { withFileTypes: true });
+        for (const entry of entries)
+            if (entry.isDirectory())
+                await removeEmpty(path.join(dest, entry.name));
+    }
 });

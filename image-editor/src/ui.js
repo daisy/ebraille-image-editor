@@ -1,7 +1,7 @@
 import { goToNavigationPage, goToNextImage, goToPreviousImage } from "./navigation.js";
 import { saveSession, loadSession, getImageInfo, setImageInfo } from "./state.js";
 import { getPublicationRoot } from "./publication.js";
-import { closePublication, savePublication,
+import { closePublication, savePublication, exportPublication,
          getRecentPublications } from "./io.js";
 
 export function createOverlay(publication) {
@@ -156,7 +156,11 @@ function toggleHelpOverlay(force = null) {
                     </tr>
                     <tr>
                         <td>s / Ctrl + s</td>
-                        <td>Save</td>
+                        <td>Save (for continued editing)</td>
+                    </tr>
+                    <tr>
+                        <td>e</td>
+                        <td>Export (final output)</td>
                     </tr>
                     <tr>
                         <td>q</td>
@@ -444,8 +448,10 @@ export function installKeyboard(publication) {
                         window.alert("Not at an image");
                     break;
                 case "s":
-                case "e":
                     await savePublication(publication);
+                    break;
+                case "e":
+                    await exportPublication(publication);
                     break;
                 case "Home":
                     await goToNavigationPage(publication, focusImage(publication));
