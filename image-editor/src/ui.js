@@ -6,6 +6,7 @@ import { closePublication, savePublication, exportPublication,
 
 export function createOverlay(publication) {
     getToolbar(publication);
+    installImageHandlers(publication);
     if (loadSession().helpShown)
         toggleHelpOverlay(true);
 }
@@ -533,6 +534,72 @@ function guessMediaType(name) {
 async function isActionRequired(image) {
     const state = await getImageInfo(image);
     return !state.nonTactile && !state.tactileSource;
+}
+
+function findPublicationImage(publication, imgIndex) {
+    let currentDoc = loadSession().currentDocument;
+    if (!currentDoc) {
+        const base = document.querySelector("base");
+        if (base) currentDoc = base.href.split("#")[0];
+    }
+    if (!currentDoc) return null;
+    return publication.images.find(
+        img => img.document === currentDoc && img.index === imgIndex);
+}
+
+let hoverTooltip = null;
+
+function installImageHandlers(publication) {
+    const imgs = document.querySelectorAll("img");
+    imgs.forEach((el, domIndex) => {
+        el.style.cursor = "pointer";
+        el.addEventListener("click", async (e) => {
+            if (e.target.closest("#image-editor-toolbar")) return;
+            const image = findPublicationImage(publication, domIndex);
+            if (!image) return;
+            saveSession({currentImage: image});
+            await focusImage(publication)(image);
+            await showTactileAlternative(publication, image);
+        });
+        el.addEventListener("mouseenter", async () => {
+            const image = findPublicationImage(publication, domIndex);
+            if (!image) return;
+            const info = await getImageInfo(image);
+            if (!info.tactileSource || info.nonTactile) return;
+            const src = "file://" + info.tactileSource.filePath;
+            const type = guessMediaType(info.tactileSource.name);
+            hoverTooltip = document.createElement("div");
+            hoverTooltip.className = "image-editor-hover-thumbnail";
+            let thumb;
+            if (type && type.startsWith("image/")) {
+                thumb = document.createElement("img");
+                thumb.src = src;
+            } else {
+                thumb = document.createElement("div");
+                thumb.className = "image-editor-hover-pdf";
+                const frame = document.createElement("iframe");
+                frame.src = src + "#toolbar=0&navpanes=0";
+                frame.scrolling = "no";
+                thumb.append(frame);
+            }
+            hoverTooltip.append(thumb);
+            document.body.append(hoverTooltip);
+            const rect = el.getBoundingClientRect();
+            hoverTooltip.style.left = rect.right + 8 + "px";
+            hoverTooltip.style.top = rect.top + "px";
+            const tipRect = hoverTooltip.getBoundingClientRect();
+            if (tipRect.right > window.innerWidth - 8)
+                hoverTooltip.style.left = (rect.left - tipRect.width - 8) + "px";
+            if (tipRect.bottom > window.innerHeight - 52)
+                hoverTooltip.style.top = (window.innerHeight - 52 - tipRect.height) + "px";
+        });
+        el.addEventListener("mouseleave", () => {
+            if (hoverTooltip) {
+                hoverTooltip.remove();
+                hoverTooltip = null;
+            }
+        });
+    });
 }
 
 export async function showRecentPublications() {
