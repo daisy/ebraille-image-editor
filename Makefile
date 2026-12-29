@@ -21,6 +21,11 @@ $(BUNDLE) : image-editor/src/app.js $(SOURCES)
 watch :
 	printf '%s\n' $(SOURCES) | entr make all
 
+.PHONY : dist-win
+dist-win : $(BUNDLE)
+	npx electron-builder --win --x64
+
 .PHONY : clean
 clean :
 	rm -f $(BUNDLE)
+	rm -rf $(DIST_DIR)
