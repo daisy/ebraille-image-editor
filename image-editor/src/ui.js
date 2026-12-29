@@ -398,10 +398,15 @@ function toggleTactileAlternativeDialog(publication, force = null) {
                     <button id="image-editor-tactile-alternative-choose" class="image-editor-button">
                         Choose...
                     </button>
+                    <button id="image-editor-tactile-alternative-remove" class="image-editor-button"> Remove </button>
                 </div>
                 <div id="image-editor-tactile-alternative-preview-container"></div>
+                <div id="image-editor-alt-text-section">
+                    <label for="image-editor-alt-text">Alt text</label>
+                    <textarea id="image-editor-alt-text" rows="2"
+                              placeholder="Describe this image"></textarea>
+                </div>
                 <div class="image-editor-dialog-buttons">
-                    <button id="image-editor-tactile-alternative-remove"> Remove </button>
                     <span style="flex:1"></span>
                     <button id="image-editor-tactile-alternative-close"> Close </button>
                 </div>
@@ -428,6 +433,13 @@ function toggleTactileAlternativeDialog(publication, force = null) {
             async () => {
                 const image = loadSession().currentImage;
                 await attachSelectedFile(image, null, publication);
+            });
+        dialog.querySelector("#image-editor-alt-text").addEventListener(
+            "input",
+            async (e) => {
+                const image = loadSession().currentImage;
+                if (image)
+                    await setImageInfo(image, {altText: e.target.value});
             });
         dialog.querySelector("#image-editor-nontactile-checkbox").addEventListener(
             "change",
@@ -484,6 +496,8 @@ async function showTactileAlternative(publication, image) {
     ntCheckbox.checked = isNT;
     chooseButton.disabled = isNT;
     previewContainer.classList.toggle("disabled", isNT);
+    const altTextArea = dialog.querySelector("#image-editor-alt-text");
+    altTextArea.value = info.altText || "";
     previewContainer.replaceChildren();
     if (!file) {
         filename.textContent = "(none)";

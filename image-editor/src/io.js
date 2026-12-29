@@ -45,24 +45,26 @@ export async function loadEditorState(publication, { zipSource = null } = {}) {
         const imgs = doc.querySelectorAll("img");
         for (let i = 0; i < imgs.length; i++) {
             const imgElement = imgs[i];
+            const image = publication.images.find(
+                img => img.document === docURL && img.index === i);
+            if (!image) continue;
+            const alt = imgElement.getAttribute("alt");
+            if (alt !== null)
+                await setImageInfo(image, { altText: alt });
             if (imgElement.parentElement?.tagName === "PICTURE") {
                 const source = imgElement.parentElement.querySelector("source");
                 if (source) {
                     const srcset = source.getAttribute("srcset");
                     const resolvedPath = decodeURIComponent(
                         new URL(srcset, docURL).pathname);
-                    const image = publication.images.find(
-                        img => img.document === docURL && img.index === i);
-                    if (image) {
-                        await setImageInfo(image, {
-                            tactileSource: {
-                                name: srcset.split("/").pop(),
-                                filePath: resolvedPath
-                            },
-                            nonTactile: false
-                        });
-                        found = true;
-                    }
+                    await setImageInfo(image, {
+                        tactileSource: {
+                            name: srcset.split("/").pop(),
+                            filePath: resolvedPath
+                        },
+                        nonTactile: false
+                    });
+                    found = true;
                 }
             }
             if (nonTactilePaths.length > 0) {
@@ -70,12 +72,8 @@ export async function loadEditorState(publication, { zipSource = null } = {}) {
                 const resolvedRelative = decodeURIComponent(
                     new URL(src, docURL).pathname).substring(pubRoot.length);
                 if (nonTactilePaths.includes(resolvedRelative)) {
-                    const image = publication.images.find(
-                        img => img.document === docURL && img.index === i);
-                    if (image) {
-                        await setImageInfo(image, { nonTactile: true });
-                        found = true;
-                    }
+                    await setImageInfo(image, { nonTactile: true });
+                    found = true;
                 }
             }
         }
@@ -502,6 +500,16 @@ async function collectModifications(publication, pubRoot) {
             if (!imgElement)
                 continue;
             const inPicture = imgElement.parentElement?.tagName === "PICTURE";
+            if (info.altText !== null) {
+                const currentAlt = imgElement.getAttribute("alt");
+                if (info.altText !== currentAlt) {
+                    if (info.altText === "")
+                        imgElement.removeAttribute("alt");
+                    else
+                        imgElement.setAttribute("alt", info.altText);
+                    modified = true;
+                }
+            }
             if (info.tactileSource) {
                 const originalSrc = imgElement.getAttribute("src");
                 const originalRelative = decodeURIComponent(

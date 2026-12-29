@@ -56,7 +56,8 @@ class MemoryStorage {
         if (!(image.globalIndex in this.state.images)) {
             const info = {
                 tactileSource: null,
-                nonTactile: false
+                nonTactile: false,
+                altText: null
             };
             this.saveState({images: {[image.globalIndex]: info}});
         }
