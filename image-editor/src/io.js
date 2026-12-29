@@ -23,15 +23,17 @@ export function addRecentPublication(filePath, title) {
     localStorage.setItem(RECENT_KEY, JSON.stringify(recent));
 }
 
-export async function loadTactileState(publication) {
+export async function loadEditorState(publication) {
     const pubRoot = getPublicationRoot();
     let found = false;
+    let hasMeta = false;
     let nonTactilePaths = [];
     try {
         const metaPath = window.electronAPI.pathJoin(
             pubRoot, "META-INF", "image-editor.json");
         const json = await window.electronAPI.readFile(metaPath);
         const meta = JSON.parse(json);
+        hasMeta = true;
         if (meta.nonTactile)
             nonTactilePaths = meta.nonTactile;
     } catch {}
@@ -77,7 +79,7 @@ export async function loadTactileState(publication) {
             }
         }
     }
-    if (found)
+    if (found || hasMeta)
         savedPath = pubRoot;
 }
 
@@ -230,10 +232,11 @@ async function writeSave(publication, outputDir) {
     await updateOpf(publication, pubRoot, outputDir, modifications, tactileDir);
     const editorMetaPath = window.electronAPI.pathJoin(
         outputDir, "META-INF", "image-editor.json");
+    const metaContent = {};
     if (nonTactilePaths.length > 0)
-        await window.electronAPI.writeFile(
-            editorMetaPath,
-            JSON.stringify({ nonTactile: nonTactilePaths }, null, 2));
+        metaContent.nonTactile = nonTactilePaths;
+    await window.electronAPI.writeFile(
+        editorMetaPath, JSON.stringify(metaContent, null, 2));
     const entryRelative = decodeURIComponent(
         window.location.pathname).substring(pubRoot.length);
     addRecentPublication(

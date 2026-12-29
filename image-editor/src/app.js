@@ -1,7 +1,7 @@
 import { discoverPublication, getPublicationRoot } from "./publication.js";
 import { createOverlay, installKeyboard, showRecentPublications } from "./ui.js";
 import { installPageLoader } from "./page-loader.js";
-import { loadTactileState, openPublication, canCloseWindow,
+import { loadEditorState, openPublication, canCloseWindow,
          addRecentPublication } from "./io.js";
 import { clearDirty } from "./state.js";
 
@@ -19,7 +19,7 @@ async function initApp() {
         return;
     }
     ensureEditorCSS();
-    await loadTactileState(publication);
+    await loadEditorState(publication);
     clearDirty();
     addRecentPublication(
         decodeURIComponent(window.location.pathname), publication.title);
