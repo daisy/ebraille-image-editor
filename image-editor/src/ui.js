@@ -40,8 +40,10 @@ const ACTIONS = {
     tactile:    { label: "Tactile alternative...",  shortcut: "Enter",
                   helpLabel: "Choose or view tactile alternative",
                   helpKeys: K("Enter") },
-    nontactile: { label: "Mark non-tactile",  shortcut: "i",
-                  helpLabel: "Mark image as non-tactile",
+    nontactile: { label: "Toggle non-tactile",  shortcut: "i",
+                  labelOn: "Mark as non-tactile",
+                  labelOff: "Unmark non-tactile",
+                  helpLabel: "Toggle non-tactile",
                   helpKeys: K("i", true) },
     save:       { label: "Save...",  shortcut: "s",
                   helpLabel: "Save (for continued editing)",
@@ -164,7 +166,7 @@ function getToolbar(publication) {
         toolbar.querySelector("#image-editor-nontactile").addEventListener("click", async () => {
             const image = loadSession().currentImage;
             if (image) {
-                await markImageAsNonTactile(image, focusImage(publication));
+                await toggleNonTactile(image, focusImage(publication));
             }
         });
         const prevBtn = toolbar.querySelector("#image-editor-prev");
@@ -188,7 +190,7 @@ function getToolbar(publication) {
         toolbar.querySelector("#image-editor-minimize-button")
             .addEventListener("click", toggleToolbarSize(toolbar));
         const menu = toolbar.querySelector("#image-editor-menu");
-        toolbar.querySelector("#image-editor-menu-button").addEventListener("click", (e) => {
+        toolbar.querySelector("#image-editor-menu-button").addEventListener("click", async (e) => {
             e.stopPropagation();
             if (menu.hidden) {
                 const hasImages = publication.getImageCount() > 0;
@@ -199,7 +201,15 @@ function getToolbar(publication) {
                 menu.querySelector("[data-action=prevAct]").disabled = !hasImages;
                 menu.querySelector("[data-action=home]").disabled = !hasImages;
                 menu.querySelector("[data-action=tactile]").disabled = !hasImage;
-                menu.querySelector("[data-action=nontactile]").disabled = !hasImage;
+                const ntMenu = menu.querySelector("[data-action=nontactile]");
+                ntMenu.disabled = !hasImage;
+                if (hasImage) {
+                    const info = await getImageInfo(loadSession().currentImage);
+                    const nt = ACTIONS.nontactile;
+                    ntMenu.querySelector("span").textContent = info.nonTactile ? nt.labelOff : nt.labelOn;
+                } else {
+                    ntMenu.querySelector("span").textContent = ACTIONS.nontactile.label;
+                }
             }
             menu.hidden = !menu.hidden;
         });
@@ -236,7 +246,7 @@ function getToolbar(publication) {
             }
             case "nontactile": {
                 const img = loadSession().currentImage;
-                if (img) await markImageAsNonTactile(img, focusImage(publication));
+                if (img) await toggleNonTactile(img, focusImage(publication));
                 else window.alert("Not at an image");
                 break;
             }
@@ -278,8 +288,10 @@ function focusImage(publication) {
         const hasImages = publication.getImageCount() > 0;
         toolbar.querySelector("#image-editor-prev").disabled = !hasImages;
         toolbar.querySelector("#image-editor-next").disabled = !hasImages;
-        toolbar.querySelector("#image-editor-tactile").disabled = !image;
-        toolbar.querySelector("#image-editor-nontactile").disabled = !image;
+        const tacBtn = toolbar.querySelector("#image-editor-tactile");
+        tacBtn.disabled = !image;
+        const ntBtn = toolbar.querySelector("#image-editor-nontactile");
+        ntBtn.disabled = !image;
         if (image) {
             const element = document.querySelectorAll("img")[image.index];
             if (element) {
@@ -288,6 +300,12 @@ function focusImage(publication) {
                 element.classList.remove("complete");
                 element.classList.remove("non-tactile");
                 const state = await getImageInfo(image);
+                const nt = ACTIONS.nontactile;
+                const isNT = state.nonTactile;
+                const hasTac = !!state.tactileSource && !isNT;
+                ntBtn.title = actionTitle("nontactile").replace(nt.label, isNT ? nt.labelOff : nt.labelOn);
+                ntBtn.classList.toggle("toggled", isNT);
+                tacBtn.classList.toggle("toggled", hasTac);
                 if (state.nonTactile)
                     element.classList.add("non-tactile");
                 else if (state.tactileSource)
@@ -314,6 +332,8 @@ function focusImage(publication) {
         } else {
             position.textContent = "";
             file.textContent = "";
+            tacBtn.classList.remove("toggled");
+            ntBtn.classList.remove("toggled");
         }
     };
 }
@@ -364,6 +384,12 @@ function toggleTactileAlternativeDialog(publication, force = null) {
         dialog.innerHTML = `
             <div>
                 <h2>Tactile alternative</h2>
+                <div id="image-editor-nontactile-section">
+                    <label id="image-editor-tactile-alternative-nontactile">
+                        <input type="checkbox" id="image-editor-nontactile-checkbox">
+                        This image does not need a tactile alternative (e.g. decorative)
+                    </label>
+                </div>
                 <div>
                     <div id="image-editor-tactile-alternative-selected-file">
                         No file selected.
@@ -375,6 +401,7 @@ function toggleTactileAlternativeDialog(publication, force = null) {
                 <div id="image-editor-tactile-alternative-preview-container"></div>
                 <div class="image-editor-dialog-buttons">
                     <button id="image-editor-tactile-alternative-remove"> Remove </button>
+                    <span style="flex:1"></span>
                     <button id="image-editor-tactile-alternative-close"> Close </button>
                 </div>
             </div>`;
@@ -400,6 +427,16 @@ function toggleTactileAlternativeDialog(publication, force = null) {
             async () => {
                 const image = loadSession().currentImage;
                 await attachSelectedFile(image, null, publication);
+            });
+        dialog.querySelector("#image-editor-nontactile-checkbox").addEventListener(
+            "change",
+            async (e) => {
+                const image = loadSession().currentImage;
+                if (image) {
+                    await setImageInfo(image, {nonTactile: e.target.checked});
+                    await focusImage(publication)(image);
+                    await showTactileAlternative(publication, image);
+                }
             });
         dialog.querySelector("#image-editor-tactile-alternative-close").addEventListener(
             "click",
@@ -434,14 +471,21 @@ async function attachSelectedFile(image, filePath, publication) {
 }
 
 async function showTactileAlternative(publication, image) {
-    const file = (await getImageInfo(image)).tactileSource;
+    const info = await getImageInfo(image);
+    const file = info.tactileSource;
+    const isNT = info.nonTactile;
     const dialog = toggleTactileAlternativeDialog(publication, true);
     const previewContainer = dialog.querySelector("#image-editor-tactile-alternative-preview-container");
     const filename = dialog.querySelector("#image-editor-tactile-alternative-selected-file");
     const removeButton = dialog.querySelector("#image-editor-tactile-alternative-remove");
+    const chooseButton = dialog.querySelector("#image-editor-tactile-alternative-choose");
+    const ntCheckbox = dialog.querySelector("#image-editor-nontactile-checkbox");
+    ntCheckbox.checked = isNT;
+    chooseButton.disabled = isNT;
+    previewContainer.classList.toggle("disabled", isNT);
     previewContainer.replaceChildren();
     if (!file) {
-        filename.textContent = "(none)"; // "No file selected.";
+        filename.textContent = "(none)";
         removeButton.disabled = true;
         const message = document.createElement("p");
         message.className = "image-editor-empty-preview";
@@ -469,8 +513,9 @@ async function showTactileAlternative(publication, image) {
     }
 }
 
-async function markImageAsNonTactile(image, callback) {
-    await setImageInfo(image, {nonTactile: true});
+async function toggleNonTactile(image, callback) {
+    const state = await getImageInfo(image);
+    await setImageInfo(image, {nonTactile: !state.nonTactile});
     await callback(image);
 }
 
@@ -607,7 +652,7 @@ export function installKeyboard(publication) {
                 case "i":
                     const image = loadSession().currentImage;
                     if (image)
-                        await markImageAsNonTactile(image, focusImage(publication));
+                        await toggleNonTactile(image, focusImage(publication));
                     else
                         window.alert("Not at an image");
                     break;
