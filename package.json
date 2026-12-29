@@ -1,10 +1,26 @@
 {
+  "name": "ebraille-image-editor",
+  "version": "1.0.0-alpha1",
+  "description": "Tool for attaching tactile alternatives to images in eBraille publications",
+  "author": "DAISY Consortium",
   "main": "image-editor/main.js",
   "scripts": {
     "start": "electron ."
   },
+  "build": {
+    "appId": "org.daisy.ebraille-image-editor",
+    "productName": "eBraille Image Editor",
+    "files": [
+      "image-editor/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis"
+    }
+  },
   "devDependencies": {
     "electron": "^33.0.0",
+    "electron-builder": "^26.0.0",
     "esbuild": "^0.28.1"
   },
   "dependencies": {
