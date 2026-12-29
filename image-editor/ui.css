@@ -153,16 +153,66 @@
 #image-editor-help-overlay > div {
     padding: 20px;
     padding-top: 0;
-    width: 450px;
+    width: 550px;
 }
 
 #image-editor-help-overlay table {
     width: 100%;
+    border-spacing: 12px 6px;
 }
 
 #image-editor-help-overlay table td:first-child {
-    width: 160px;
-    font-weight: bold;
+    white-space: nowrap;
+}
+
+#image-editor-help-overlay table td:last-child {
+    width: 100%;
+}
+
+#image-editor-help-overlay kbd {
+    display: inline-block;
+    padding: 1px 5px;
+    border: 1px solid #bbb;
+    border-radius: 3px;
+    background: #f4f4f4;
+    box-shadow: 0 1px 0 #aaa;
+    font-family: system-ui, sans-serif;
+    font-size: 0.85em;
+    text-align: center;
+}
+
+#image-editor-help-overlay kbd.letter {
+    padding: 1px 2px;
+    min-width: 1.2em;
+}
+
+#image-editor-help-overlay .key-sep {
+    display: inline-block;
+    width: 1px;
+    height: 1.1em;
+    margin: 0 4px;
+    background: #999;
+    vertical-align: middle;
+}
+
+#image-editor-help-overlay .key-opt {
+    color: #888;
+    font-size: 0.9em;
+    margin: 0 2px;
+}
+
+#image-editor-help-overlay .key-opt-open {
+    margin-left: -8px;
+}
+
+#image-editor-help-overlay .key-plus {
+    font-size: 0.8em;
+    color: #888;
+}
+
+#image-editor-help-overlay .key-group {
+    color: #888;
+    margin: 0 2px;
 }
 
 #image-editor-tactile-alternative-dialog > div {

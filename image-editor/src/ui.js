@@ -123,51 +123,43 @@ function toggleHelpOverlay(force = null) {
                 <h2>Image editor: commands</h2>
                 <table>
                     <tr>
-                        <td>? / h</td>
+                        <td><kbd class="letter">?</kbd><span class="key-sep"></span><kbd class="letter">h</kbd></td>
                         <td>Show/hide help</td>
                     </tr>
                     <tr>
-                        <td>n / f / → / ↓</td>
-                        <td>Next image</td>
+                        <td><span class="key-opt key-opt-open">[</span><kbd>Shift</kbd> <span class="key-plus">+</span><span class="key-opt">]</span> <span class="key-group">{</span><kbd class="letter">n</kbd><span class="key-sep"></span><kbd class="letter">f</kbd><span class="key-sep"></span><kbd>&rarr;</kbd><span class="key-sep"></span><kbd>&darr;</kbd><span class="key-group">}</span></td>
+                        <td>Next <span class="key-opt">[actionable]</span> image</td>
                     </tr>
                     <tr>
-                        <td>Shift + n / f / → / ↓</td>
-                        <td>Next image needing action</td>
+                        <td><span class="key-opt key-opt-open">[</span><kbd>Shift</kbd> <span class="key-plus">+</span><span class="key-opt">]</span> <span class="key-group">{</span><kbd class="letter">p</kbd><span class="key-sep"></span><kbd class="letter">b</kbd><span class="key-sep"></span><kbd>&larr;</kbd><span class="key-sep"></span><kbd>&uarr;</kbd><span class="key-group">}</span></td>
+                        <td>Previous <span class="key-opt">[actionable]</span> image</td>
                     </tr>
                     <tr>
-                        <td>p / b / ← / ↑</td>
-                        <td>Previous image</td>
-                    </tr>
-                    <tr>
-                        <td>Shift + p / b / ← / ↑</td>
-                        <td>Previous image needing action</td>
-                    </tr>
-                    <tr>
-                        <td>Home</td>
+                        <td><kbd>Home</kbd></td>
                         <td>Return to navigation page</td>
                     </tr>
                     <tr>
-                        <td>Enter</td>
+                        <td><kbd>Enter</kbd></td>
                         <td>Choose or view tactile alternative</td>
                     </tr>
                     <tr>
-                        <td>i</td>
+                        <td><kbd class="letter">i</kbd></td>
                         <td>Mark image as non-tactile</td>
                     </tr>
                     <tr>
-                        <td>s / Ctrl + s</td>
+                        <td><span class="key-opt key-opt-open">[</span><kbd>Ctrl</kbd> <span class="key-plus">+</span><span class="key-opt">]</span> <kbd class="letter">s</kbd></td>
                         <td>Save (for continued editing)</td>
                     </tr>
                     <tr>
-                        <td>e</td>
+                        <td><kbd class="letter">e</kbd></td>
                         <td>Export (final output)</td>
                     </tr>
                     <tr>
-                        <td>q</td>
+                        <td><kbd class="letter">q</kbd></td>
                         <td>Close publication</td>
                     </tr>
                     <tr>
-                        <td>Esc / q</td>
+                        <td><kbd>Esc</kbd><span class="key-sep"></span><kbd class="letter">q</kbd></td>
                         <td>Close dialog</td>
                     </tr>
                 </table>
