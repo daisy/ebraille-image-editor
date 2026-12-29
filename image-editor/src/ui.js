@@ -2,12 +2,86 @@ import { goToNavigationPage, goToNextImage, goToPreviousImage } from "./navigati
 import { saveSession, loadSession, getImageInfo, setImageInfo } from "./state.js";
 import { getPublicationRoot } from "./publication.js";
 import { closePublication, savePublication, exportPublication,
-         getRecentPublications } from "./io.js";
+         openPublication, getRecentPublications } from "./io.js";
 
 export function createOverlay(publication) {
     getToolbar(publication);
     if (loadSession().helpShown)
         toggleHelpOverlay(true);
+}
+
+const K = (text, letter) => `<kbd${letter ? ' class="letter"' : ''}>${text}</kbd>`;
+const SEP = '<span class="key-sep"></span>';
+const PLUS = '<span class="key-plus">+</span>';
+const OPT_OPEN = '<span class="key-opt key-opt-open">[</span>';
+const OPT_CLOSE = '<span class="key-opt">]</span>';
+const GRP_OPEN = '<span class="key-group">{</span>';
+const GRP_CLOSE = '<span class="key-group">}</span>';
+
+const ACTIONS = {
+    help:       { label: "Help",  shortcut: "?",
+                  helpLabel: "Show/hide help",
+                  helpKeys: K("?", true) + SEP + K("h", true) },
+    next:       { label: "Next image",  shortcut: "\u2193",
+                  helpLabel: 'Next <span class="key-opt">[actionable]</span> image',
+                  helpKeys: OPT_OPEN + K("Shift") + " " + PLUS + OPT_CLOSE + " "
+                            + GRP_OPEN + K("\u2193") + SEP + K("\u2192") + SEP
+                            + K("n", true) + SEP + K("f", true) + GRP_CLOSE },
+    nextAct:    { label: "Next actionable image",  shortcut: "Shift+\u2193" },
+    prev:       { label: "Previous image",  shortcut: "\u2191",
+                  helpLabel: 'Previous <span class="key-opt">[actionable]</span> image',
+                  helpKeys: OPT_OPEN + K("Shift") + " " + PLUS + OPT_CLOSE + " "
+                            + GRP_OPEN + K("\u2191") + SEP + K("\u2190") + SEP
+                            + K("p", true) + SEP + K("b", true) + GRP_CLOSE },
+    prevAct:    { label: "Previous actionable image",  shortcut: "Shift+\u2191" },
+    home:       { label: "Navigation page",  shortcut: "Home",
+                  helpLabel: "Return to navigation page",
+                  helpKeys: K("Home") },
+    tactile:    { label: "Tactile alternative...",  shortcut: "Enter",
+                  helpLabel: "Choose or view tactile alternative",
+                  helpKeys: K("Enter") },
+    nontactile: { label: "Mark non-tactile",  shortcut: "i",
+                  helpLabel: "Mark image as non-tactile",
+                  helpKeys: K("i", true) },
+    save:       { label: "Save...",  shortcut: "s",
+                  helpLabel: "Save (for continued editing)",
+                  helpKeys: OPT_OPEN + K("Ctrl") + " " + PLUS + OPT_CLOSE + " " + K("s", true) },
+    export:     { label: "Export...",  shortcut: "e",
+                  helpLabel: "Export (final output)",
+                  helpKeys: K("e", true) },
+    open:       { label: "Open..." },
+    close:      { label: "Close publication",  shortcut: "q",
+                  helpKeys: K("q", true) },
+    closeDlg:   { helpLabel: "Close dialog",
+                  helpKeys: K("Esc") + SEP + K("q", true) },
+};
+
+const HELP_ORDER = [
+    "help", "next", "prev", "home", "tactile", "nontactile",
+    "save", "export", "close", "closeDlg"
+];
+
+function actionTitle(key, hint) {
+    const a = ACTIONS[key];
+    const label = a.label.replace(/\.\.\.$/,"");
+    let title = a.shortcut ? `${label} (${a.shortcut})` : label;
+    if (hint) title += "\n" + hint;
+    return title;
+}
+
+function menuItem(key) {
+    const a = ACTIONS[key];
+    const sc = a.shortcut
+        ? `<span class="menu-shortcut">${a.shortcut}</span>` : "";
+    return `<button data-action="${key}"><span>${a.label}</span>${sc}</button>`;
+}
+
+function helpRows() {
+    return HELP_ORDER.map(key => {
+        const a = ACTIONS[key];
+        const label = a.helpLabel || a.label;
+        return `<tr><td>${a.helpKeys}</td><td>${label}</td></tr>`;
+    }).join("\n                    ");
 }
 
 function getToolbar(publication) {
@@ -16,23 +90,163 @@ function getToolbar(publication) {
         toolbar = document.createElement("aside");
         toolbar.id = "image-editor-toolbar";
         toolbar.innerHTML = `
-            <div id="image-editor-info">
-               <span id="image-editor-position"></span>
-               <span id="image-editor-file"></span>
-               <span id="image-editor-status"></span>
+            <div class="toolbar-group toolbar-nav">
+                <button id="image-editor-prev" class="toolbar-icon" title="${actionTitle("prev", "Hold Shift: actionable only")}" disabled>
+                    <svg width="16" height="16" viewBox="0 0 16 16"><path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+                <button id="image-editor-next" class="toolbar-icon" title="${actionTitle("next", "Hold Shift: actionable only")}" disabled>
+                    <svg width="16" height="16" viewBox="0 0 16 16"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
             </div>
-            <div id="image-editor-status-indicator"></div>
-            <button id="image-editor-help-button"> ? </button>
-            <button id="image-editor-minimize-button"> ▼ </button>`;
+            <div id="image-editor-info">
+                <span id="image-editor-status-indicator"></span>
+                <span id="image-editor-position"></span>
+                <span id="image-editor-file"></span>
+            </div>
+            <div class="toolbar-group toolbar-actions">
+                <button id="image-editor-tactile" class="toolbar-icon" title="${actionTitle("tactile")}" disabled>
+                    <svg width="16" height="16" viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="5" cy="6" r="1.3" fill="currentColor"/><path d="M2 12l3-4 2 2 3-3.5 4 5.5" fill="none" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></svg>
+                </button>
+                <button id="image-editor-nontactile" class="toolbar-icon" title="${actionTitle("nontactile")}" disabled>
+                    <svg width="16" height="16" viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/><line x1="3" y1="13" x2="13" y2="3" stroke="currentColor" stroke-width="1.2"/></svg>
+                </button>
+            </div>
+            <div class="toolbar-sep"></div>
+            <div class="toolbar-group">
+                <button id="image-editor-menu-button" class="toolbar-icon" title="Menu">
+                    <svg width="16" height="16" viewBox="0 0 16 16"><line x1="2" y1="4" x2="14" y2="4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><line x1="2" y1="8" x2="14" y2="8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><line x1="2" y1="12" x2="14" y2="12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                </button>
+                <button id="image-editor-minimize-button" class="toolbar-icon" title="Minimize toolbar">
+                    <svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+            </div>
+            <div id="image-editor-menu" hidden>
+                ${menuItem("next")}
+                ${menuItem("nextAct")}
+                ${menuItem("prev")}
+                ${menuItem("prevAct")}
+                ${menuItem("home")}
+                <div class="menu-sep"></div>
+                ${menuItem("tactile")}
+                ${menuItem("nontactile")}
+                <div class="menu-sep"></div>
+                ${menuItem("save")}
+                ${menuItem("export")}
+                ${menuItem("open")}
+                <div class="menu-sep"></div>
+                ${menuItem("close")}
+                ${menuItem("help")}
+            </div>`;
         document.body.append(toolbar);
+        if (publication.getImageCount() > 0) {
+            toolbar.querySelector("#image-editor-prev").disabled = false;
+            toolbar.querySelector("#image-editor-next").disabled = false;
+        }
         if (loadSession().toolbarMinimized) {
             toolbar.classList.toggle("minimized", true);
-            toolbar.querySelector("#image-editor-minimize-button").textContent = "▲";
+            const minBtn = toolbar.querySelector("#image-editor-minimize-button svg path");
+            minBtn.setAttribute("d", "M4 10l4-4 4 4");
         }
-        const helpButton = document.getElementById("image-editor-help-button");
-        const minimizeButton = document.getElementById("image-editor-minimize-button");
-        helpButton.addEventListener("click", toggleHelpOverlay);
-        minimizeButton.addEventListener("click", toggleToolbarSize(toolbar));
+        toolbar.querySelector("#image-editor-prev").addEventListener("click", async (e) => {
+            const filter = e.shiftKey ? isActionRequired : undefined;
+            if (!(await goToPreviousImage(publication, focusImage(publication), filter)))
+                window.alert(filter ? "No previous image needing action" : "No previous image");
+        });
+        toolbar.querySelector("#image-editor-next").addEventListener("click", async (e) => {
+            const filter = e.shiftKey ? isActionRequired : undefined;
+            if (!(await goToNextImage(publication, focusImage(publication), filter)))
+                window.alert(filter ? "No next image needing action" : "No next image");
+        });
+        toolbar.querySelector("#image-editor-tactile").addEventListener("click", async () => {
+            const image = loadSession().currentImage;
+            if (image) await showTactileAlternative(publication, image);
+        });
+        toolbar.querySelector("#image-editor-nontactile").addEventListener("click", async () => {
+            const image = loadSession().currentImage;
+            if (image) {
+                await markImageAsNonTactile(image, focusImage(publication));
+            }
+        });
+        const prevBtn = toolbar.querySelector("#image-editor-prev");
+        const nextBtn = toolbar.querySelector("#image-editor-next");
+        const PREV_PATH = "M10 3L5 8l5 5";
+        const NEXT_PATH = "M6 3l5 5-5 5";
+        const PREV_ACT_PATH = "M12 3L7 8l5 5M7 3L2 8l5 5";
+        const NEXT_ACT_PATH = "M4 3l5 5-5 5M9 3l5 5-5 5";
+        const SHIFT_HINT = "Hold Shift: actionable only";
+        function updateNavShift(shift) {
+            const hint = shift ? null : SHIFT_HINT;
+            const suffix = shift ? "Act" : "";
+            prevBtn.title = actionTitle("prev" + suffix, hint);
+            nextBtn.title = actionTitle("next" + suffix, hint);
+            prevBtn.querySelector("path").setAttribute("d", shift ? PREV_ACT_PATH : PREV_PATH);
+            nextBtn.querySelector("path").setAttribute("d", shift ? NEXT_ACT_PATH : NEXT_PATH);
+        }
+        document.addEventListener("keydown", e => { if (e.key === "Shift") updateNavShift(true); });
+        document.addEventListener("keyup", e => { if (e.key === "Shift") updateNavShift(false); });
+        window.addEventListener("blur", () => updateNavShift(false));
+        toolbar.querySelector("#image-editor-minimize-button")
+            .addEventListener("click", toggleToolbarSize(toolbar));
+        const menu = toolbar.querySelector("#image-editor-menu");
+        toolbar.querySelector("#image-editor-menu-button").addEventListener("click", (e) => {
+            e.stopPropagation();
+            if (menu.hidden) {
+                const hasImages = publication.getImageCount() > 0;
+                const hasImage = !!loadSession().currentImage;
+                menu.querySelector("[data-action=next]").disabled = !hasImages;
+                menu.querySelector("[data-action=nextAct]").disabled = !hasImages;
+                menu.querySelector("[data-action=prev]").disabled = !hasImages;
+                menu.querySelector("[data-action=prevAct]").disabled = !hasImages;
+                menu.querySelector("[data-action=home]").disabled = !hasImages;
+                menu.querySelector("[data-action=tactile]").disabled = !hasImage;
+                menu.querySelector("[data-action=nontactile]").disabled = !hasImage;
+            }
+            menu.hidden = !menu.hidden;
+        });
+        document.addEventListener("click", () => { menu.hidden = true; });
+        menu.addEventListener("click", async (e) => {
+            const btn = e.target.closest("[data-action]");
+            if (!btn) return;
+            menu.hidden = true;
+            switch (btn.dataset.action) {
+            case "next":
+                if (!(await goToNextImage(publication, focusImage(publication))))
+                    window.alert("No next image");
+                break;
+            case "nextAct":
+                if (!(await goToNextImage(publication, focusImage(publication), isActionRequired)))
+                    window.alert("No next image needing action");
+                break;
+            case "prev":
+                if (!(await goToPreviousImage(publication, focusImage(publication))))
+                    window.alert("No previous image");
+                break;
+            case "prevAct":
+                if (!(await goToPreviousImage(publication, focusImage(publication), isActionRequired)))
+                    window.alert("No previous image needing action");
+                break;
+            case "home":
+                await goToNavigationPage(publication, focusImage(publication));
+                break;
+            case "tactile": {
+                const img = loadSession().currentImage;
+                if (img) await showTactileAlternative(publication, img);
+                else window.alert("Not at an image");
+                break;
+            }
+            case "nontactile": {
+                const img = loadSession().currentImage;
+                if (img) await markImageAsNonTactile(img, focusImage(publication));
+                else window.alert("Not at an image");
+                break;
+            }
+            case "help": toggleHelpOverlay(); break;
+            case "open": await openPublication(); break;
+            case "save": await savePublication(publication); break;
+            case "export": await exportPublication(publication); break;
+            case "close": await closePublication(publication); break;
+            }
+        });
     }
     return toolbar;
 }
@@ -42,7 +256,8 @@ function toggleToolbarSize(toolbar) {
         const minimized = !loadSession().toolbarMinimized;
         saveSession({toolbarMinimized: minimized});
         toolbar.classList.toggle("minimized", minimized);
-        toolbar.querySelector("#image-editor-minimize-button").textContent = minimized ? "▲" : "▼";
+        toolbar.querySelector("#image-editor-minimize-button svg path")
+            .setAttribute("d", minimized ? "M4 10l4-4 4 4" : "M4 6l4 4 4-4");
     };
 }
 
@@ -58,11 +273,13 @@ function focusImage(publication) {
         const toolbar = getToolbar(publication);
         const position = toolbar.querySelector("#image-editor-position");
         const file = toolbar.querySelector("#image-editor-file");
-        const status = toolbar.querySelector("#image-editor-status");
         const indicator = toolbar.querySelector("#image-editor-status-indicator");
-        indicator.classList.remove("needs-action");
-        indicator.classList.remove("complete");
-        indicator.classList.remove("non-tactile");
+        indicator.classList.remove("needs-action", "complete", "non-tactile");
+        const hasImages = publication.getImageCount() > 0;
+        toolbar.querySelector("#image-editor-prev").disabled = !hasImages;
+        toolbar.querySelector("#image-editor-next").disabled = !hasImages;
+        toolbar.querySelector("#image-editor-tactile").disabled = !image;
+        toolbar.querySelector("#image-editor-nontactile").disabled = !image;
         if (image) {
             const element = document.querySelectorAll("img")[image.index];
             if (element) {
@@ -87,11 +304,6 @@ function focusImage(publication) {
                 // update toolbar
                 position.textContent = `Image ${image.globalIndex + 1} / ${publication.getImageCount()}`;
                 file.textContent = publication.getRelativizePath(new URL(element.src));
-                status.textContent = state.nonTactile
-                    ? "Non-tactile"
-                    : state.tactileSource
-                        ? "Has tactile alternative ✓"
-                        : "Needs tactile alternative ⚠";
                 if (state.nonTactile)
                     indicator.classList.add("non-tactile");
                 else if (state.tactileSource)
@@ -102,7 +314,6 @@ function focusImage(publication) {
         } else {
             position.textContent = "";
             file.textContent = "";
-            status.textContent = "";
         }
     };
 }
@@ -122,46 +333,7 @@ function toggleHelpOverlay(force = null) {
             <div>
                 <h2>Image editor: commands</h2>
                 <table>
-                    <tr>
-                        <td><kbd class="letter">?</kbd><span class="key-sep"></span><kbd class="letter">h</kbd></td>
-                        <td>Show/hide help</td>
-                    </tr>
-                    <tr>
-                        <td><span class="key-opt key-opt-open">[</span><kbd>Shift</kbd> <span class="key-plus">+</span><span class="key-opt">]</span> <span class="key-group">{</span><kbd class="letter">n</kbd><span class="key-sep"></span><kbd class="letter">f</kbd><span class="key-sep"></span><kbd>&rarr;</kbd><span class="key-sep"></span><kbd>&darr;</kbd><span class="key-group">}</span></td>
-                        <td>Next <span class="key-opt">[actionable]</span> image</td>
-                    </tr>
-                    <tr>
-                        <td><span class="key-opt key-opt-open">[</span><kbd>Shift</kbd> <span class="key-plus">+</span><span class="key-opt">]</span> <span class="key-group">{</span><kbd class="letter">p</kbd><span class="key-sep"></span><kbd class="letter">b</kbd><span class="key-sep"></span><kbd>&larr;</kbd><span class="key-sep"></span><kbd>&uarr;</kbd><span class="key-group">}</span></td>
-                        <td>Previous <span class="key-opt">[actionable]</span> image</td>
-                    </tr>
-                    <tr>
-                        <td><kbd>Home</kbd></td>
-                        <td>Return to navigation page</td>
-                    </tr>
-                    <tr>
-                        <td><kbd>Enter</kbd></td>
-                        <td>Choose or view tactile alternative</td>
-                    </tr>
-                    <tr>
-                        <td><kbd class="letter">i</kbd></td>
-                        <td>Mark image as non-tactile</td>
-                    </tr>
-                    <tr>
-                        <td><span class="key-opt key-opt-open">[</span><kbd>Ctrl</kbd> <span class="key-plus">+</span><span class="key-opt">]</span> <kbd class="letter">s</kbd></td>
-                        <td>Save (for continued editing)</td>
-                    </tr>
-                    <tr>
-                        <td><kbd class="letter">e</kbd></td>
-                        <td>Export (final output)</td>
-                    </tr>
-                    <tr>
-                        <td><kbd class="letter">q</kbd></td>
-                        <td>Close publication</td>
-                    </tr>
-                    <tr>
-                        <td><kbd>Esc</kbd><span class="key-sep"></span><kbd class="letter">q</kbd></td>
-                        <td>Close dialog</td>
-                    </tr>
+                    ${helpRows()}
                 </table>
             </div>`;
         document.body.append(overlay);

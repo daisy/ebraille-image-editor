@@ -3,127 +3,198 @@
     left: 0;
     right: 0;
     bottom: 0;
-    height: 52px;
+    height: 44px;
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 0 12px;
-    background: rgba(30, 30, 30, .85);
-    color: white;
-    border-top: 1px solid rgba(255, 255, 255, 0.15);
-    box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.25);
+    gap: 6px;
+    padding: 0 8px;
+    background: rgba(28, 28, 30, .92);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: rgba(255, 255, 255, 0.9);
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
     font-family: system-ui, sans-serif;
-    font-size: 14px;
+    font-size: 13px;
     z-index: 20000;
 }
 
-#image-editor-toolbar button {
-    height: 32px;
-    min-width: 32px;
-    border: 1px solid rgba(255, 255, 255, 0.25);
-    border-radius: 2px;
-    background: rgba(255, 255, 255, 0.08);
-    color: white;
-    cursor: pointer;
-    font-size: 15px;
+.toolbar-group {
+    display: flex;
+    align-items: center;
+    gap: 2px;
 }
 
-#image-editor-toolbar button#image-editor-minimize-button {
+.toolbar-sep {
+    width: 1px;
+    height: 20px;
+    background: rgba(255, 255, 255, 0.15);
+    margin: 0 4px;
+}
+
+.toolbar-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
     border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.85);
+    cursor: pointer;
+    padding: 0;
+}
+
+.toolbar-icon:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: white;
+}
+
+.toolbar-icon:active {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+.toolbar-icon:disabled {
+    color: rgba(255, 255, 255, 0.25);
+    cursor: default;
+}
+
+.toolbar-icon:disabled:hover {
     background: transparent;
 }
 
-#image-editor-toolbar button:hover {
-    background: rgba(255, 255, 255, 0.18);
-}
-
-#image-editor-toolbar button:active {
-    background: rgba(255, 255, 255, 0.25);
-}
-
-#image-editor-toolbar button:focus {
-    outline: 2px solid rgba(255, 255, 255, 0.7);
+.toolbar-icon:focus-visible {
+    outline: 2px solid rgba(100, 160, 255, 0.7);
     outline-offset: 1px;
 }
 
 #image-editor-toolbar #image-editor-info {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 8px;
     flex: 1;
     overflow: hidden;
+    margin: 0 4px;
 }
 
-#image-editor-toolbar #image-editor-info span {
+#image-editor-toolbar #image-editor-info > span {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-#image-editor-toolbar #image-editor-info #image-editor-position {
-    font-weight: 600;
-}
-
-#image-editor-toolbar #image-editor-info #image-editor-file {
-    opacity: 0.85;
-}
-
-#image-editor-toolbar #image-editor-info #image-editor-file::before {
-    content: '(';
-}
-
-#image-editor-toolbar #image-editor-info #image-editor-file:empty::before {
-    content: none;
-}
-
-#image-editor-toolbar #image-editor-info #image-editor-file::after {
-    content: ')';
-}
-
-#image-editor-toolbar #image-editor-info #image-editor-file:empty::after {
-    content: none;
-}
-
-#image-editor-toolbar #image-editor-info #image-editor-status {
-    opacity: 0.75;
-}
-
-#image-editor-toolbar #image-editor-status-indicator {
-    width: 10px;
-    height: 10px;
-    margin: 4px;
+#image-editor-status-indicator {
+    width: 8px;
+    height: 8px;
     border-radius: 50%;
+    flex-shrink: 0;
 }
 
-#image-editor-toolbar #image-editor-status-indicator.needs-action {
-    background: orange;
+#image-editor-status-indicator.needs-action {
+    background: #f0a030;
+    box-shadow: 0 0 4px rgba(240, 160, 48, 0.5);
 }
 
-#image-editor-toolbar #image-editor-status-indicator.complete {
-    background: green;
+#image-editor-status-indicator.complete {
+    background: #34c759;
+    box-shadow: 0 0 4px rgba(52, 199, 89, 0.5);
 }
 
-#image-editor-toolbar #image-editor-status-indicator.non-tactile {
-    background: gray;
+#image-editor-status-indicator.non-tactile {
+    background: #8e8e93;
 }
+
+#image-editor-toolbar #image-editor-position {
+    font-weight: 600;
+    font-size: 12px;
+    letter-spacing: 0.02em;
+}
+
+#image-editor-toolbar #image-editor-file {
+    opacity: 0.6;
+    font-size: 12px;
+}
+
+#image-editor-toolbar #image-editor-file::before { content: '('; }
+#image-editor-toolbar #image-editor-file:empty::before { content: none; }
+#image-editor-toolbar #image-editor-file::after { content: ')'; }
+#image-editor-toolbar #image-editor-file:empty::after { content: none; }
+
+/* Menu */
+
+#image-editor-menu {
+    position: absolute;
+    right: 8px;
+    bottom: 48px;
+    min-width: 200px;
+    background: rgba(40, 40, 42, 0.95);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 8px;
+    padding: 4px 0;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+    z-index: 20001;
+}
+
+#image-editor-menu[hidden] {
+    display: none;
+}
+
+#image-editor-menu button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 6px 14px;
+    border: none;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.9);
+    font-family: system-ui, sans-serif;
+    font-size: 13px;
+    cursor: pointer;
+    text-align: left;
+}
+
+#image-editor-menu button:hover:not(:disabled) {
+    background: rgba(100, 160, 255, 0.2);
+}
+
+#image-editor-menu button:disabled {
+    color: rgba(255, 255, 255, 0.3);
+    cursor: default;
+}
+
+#image-editor-menu .menu-shortcut {
+    color: rgba(255, 255, 255, 0.4);
+    font-size: 12px;
+    margin-left: 24px;
+}
+
+#image-editor-menu .menu-sep {
+    height: 1px;
+    margin: 4px 10px;
+    background: rgba(255, 255, 255, 0.1);
+}
+
+/* Minimized state */
 
 #image-editor-toolbar.minimized {
     right: 3px;
     bottom: 3px;
     left: auto;
     height: auto;
-    padding: 6px;
-    gap: 6px;
-    border-radius: 4px;
+    padding: 4px;
+    gap: 2px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-#image-editor-toolbar.minimized button {
-    font-size: 12px;
-    height: 25px;
-    min-width: 25px;
-}
-
-#image-editor-toolbar.minimized #image-editor-info {
+#image-editor-toolbar.minimized .toolbar-nav,
+#image-editor-toolbar.minimized .toolbar-actions,
+#image-editor-toolbar.minimized .toolbar-sep,
+#image-editor-toolbar.minimized #image-editor-info,
+#image-editor-toolbar.minimized #image-editor-menu-button {
     display: none;
 }
 
