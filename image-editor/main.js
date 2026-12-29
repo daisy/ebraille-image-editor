@@ -1,7 +1,9 @@
 const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 const { pathToFileURL } = require('url');
+const AdmZip = require('adm-zip');
 
 let mainWindow;
 
@@ -91,6 +93,64 @@ ipcMain.handle('path-exists', async (_event, filePath) => {
     } catch {
         return false;
     }
+});
+
+ipcMain.handle('create-temp-dir', async () => {
+    return fs.promises.mkdtemp(path.join(os.tmpdir(), 'ebraille-'));
+});
+
+ipcMain.handle('create-zip', async (_event, srcDir, destZip, opfRelative) => {
+    const zip = new AdmZip();
+    zip.addFile('mimetype', Buffer.from('application/epub+zip'));
+    const containerPath = path.join(srcDir, 'META-INF', 'container.xml');
+    let hasContainer = false;
+    try {
+        await fs.promises.access(containerPath);
+        hasContainer = true;
+    } catch {}
+    if (!hasContainer) {
+        const containerXml =
+            '<?xml version="1.0" encoding="UTF-8"?>\n' +
+            '<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">\n' +
+            '  <rootfiles>\n' +
+            '    <rootfile full-path="' + opfRelative + '" media-type="application/oebps-package+xml"/>\n' +
+            '  </rootfiles>\n' +
+            '</container>';
+        zip.addFile('META-INF/container.xml', Buffer.from(containerXml, 'utf8'));
+    }
+    const walk = async (dir, zipBase) => {
+        const entries = await fs.promises.readdir(dir, { withFileTypes: true });
+        for (const entry of entries) {
+            const fullPath = path.join(dir, entry.name);
+            const zipPath = zipBase ? zipBase + '/' + entry.name : entry.name;
+            if (entry.isDirectory()) {
+                await walk(fullPath, zipPath);
+            } else {
+                if (zipPath === 'mimetype') continue;
+                if (!hasContainer && zipPath === 'META-INF/container.xml') continue;
+                const content = await fs.promises.readFile(fullPath);
+                zip.addFile(zipPath, content);
+            }
+        }
+    };
+    await walk(srcDir, '');
+    zip.writeZip(destZip);
+});
+
+ipcMain.handle('extract-zip', async (_event, zipPath) => {
+    const destDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'ebraille-'));
+    const zip = new AdmZip(zipPath);
+    zip.extractAllTo(destDir, true);
+    const indexPath = path.join(destDir, 'index.html');
+    try {
+        await fs.promises.access(indexPath);
+        return indexPath;
+    } catch {}
+    const files = await fs.promises.readdir(destDir);
+    const htmlFile = files.find(f => f.endsWith('.html'));
+    if (htmlFile)
+        return path.join(destDir, htmlFile);
+    throw new Error('No HTML entry file found in ZIP');
 });
 
 ipcMain.handle('copy-dir', async (_event, src, dest, exclude) => {

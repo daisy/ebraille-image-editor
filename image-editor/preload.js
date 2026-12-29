@@ -12,5 +12,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     copyFile: (src, dest) => ipcRenderer.invoke('copy-file', src, dest),
     copyDir: (src, dest, exclude) => ipcRenderer.invoke('copy-dir', src, dest, exclude),
     removeDir: (dirPath) => ipcRenderer.invoke('remove-dir', dirPath),
-    pathExists: (filePath) => ipcRenderer.invoke('path-exists', filePath)
+    pathExists: (filePath) => ipcRenderer.invoke('path-exists', filePath),
+    createTempDir: () => ipcRenderer.invoke('create-temp-dir'),
+    createZip: (srcDir, destZip, opfRelative) => ipcRenderer.invoke('create-zip', srcDir, destZip, opfRelative),
+    extractZip: (zipPath) => ipcRenderer.invoke('extract-zip', zipPath)
 });

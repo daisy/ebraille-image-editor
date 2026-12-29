@@ -339,8 +339,13 @@ export async function showRecentPublications() {
     const list = document.createElement("ul");
     for (const entry of valid) {
         const li = document.createElement("li");
-        li.addEventListener("click", () => {
-            window.location.href = "file://" + entry.path;
+        li.addEventListener("click", async () => {
+            let filePath = entry.path;
+            if (entry.zip) {
+                sessionStorage.setItem("image-editor-zip-source", filePath);
+                filePath = await window.electronAPI.extractZip(filePath);
+            }
+            window.location.href = "file://" + filePath;
         });
         const title = document.createElement("div");
         title.className = "recent-title";
@@ -350,7 +355,9 @@ export async function showRecentPublications() {
         li.appendChild(title);
         const pathDiv = document.createElement("div");
         pathDiv.className = "recent-path";
-        pathDiv.textContent = entry.path.replace(/\/[^/]+$/, "");
+        pathDiv.textContent = entry.zip
+            ? entry.path
+            : entry.path.replace(/\/[^/]+$/, "");
         li.appendChild(pathDiv);
         list.appendChild(li);
     }

@@ -2,6 +2,7 @@ import { getImageInfo, setImageInfo, isDirty, clearDirty } from "./state.js";
 import { getPublicationRoot } from "./publication.js";
 
 let savedPath = null;
+let savedAsZip = false;
 
 const RECENT_KEY = "image-editor-recent";
 const MAX_RECENT = 10;
@@ -14,16 +15,16 @@ export function getRecentPublications() {
     }
 }
 
-export function addRecentPublication(filePath, title) {
+export function addRecentPublication(filePath, title, zip = false) {
     let recent = getRecentPublications();
     recent = recent.filter(r => r.path !== filePath);
-    recent.unshift({ path: filePath, title });
+    recent.unshift({ path: filePath, title, zip });
     if (recent.length > MAX_RECENT)
         recent.length = MAX_RECENT;
     localStorage.setItem(RECENT_KEY, JSON.stringify(recent));
 }
 
-export async function loadEditorState(publication) {
+export async function loadEditorState(publication, { zipSource = null } = {}) {
     const pubRoot = getPublicationRoot();
     let found = false;
     let hasMeta = false;
@@ -79,8 +80,14 @@ export async function loadEditorState(publication) {
             }
         }
     }
-    if (found || hasMeta)
-        savedPath = pubRoot;
+    if (found || hasMeta) {
+        if (zipSource) {
+            savedPath = zipSource;
+            savedAsZip = true;
+        } else {
+            savedPath = pubRoot;
+        }
+    }
 }
 
 export async function closePublication(publication) {
@@ -122,11 +129,16 @@ export async function openPublication() {
     const result = await window.electronAPI.showOpenDialog({
         properties: ["openFile"],
         title: "Open eBraille publication",
-        filters: [{ name: "eBraille entry page", extensions: ["html"] }]
+        filters: [{ name: "eBraille", extensions: ["html", "zip"] }]
     });
     if (result.canceled || !result.filePaths.length)
         return;
-    window.location.href = "file://" + result.filePaths[0];
+    let filePath = result.filePaths[0];
+    if (filePath.endsWith(".zip")) {
+        sessionStorage.setItem("image-editor-zip-source", filePath);
+        filePath = await window.electronAPI.extractZip(filePath);
+    }
+    window.location.href = "file://" + filePath;
 }
 
 export async function savePublication(publication) {
@@ -144,15 +156,35 @@ export async function savePublication(publication) {
         return;
     if (result.response === 1)
         return saveAsPublication(publication);
-    await writeSave(publication, savedPath);
+    if (savedAsZip)
+        await writeZipSave(publication, savedPath);
+    else
+        await writeSave(publication, savedPath);
 }
 
 export async function saveAsPublication(publication) {
+    const formatResult = await window.electronAPI.showMessageBox({
+        type: "question",
+        message: "Choose format",
+        buttons: ["Directory", "ZIP", "Cancel"],
+        defaultId: 0,
+        cancelId: 2
+    });
+    if (formatResult.response === 2) return;
+    if (formatResult.response === 1)
+        return saveAsZipImpl(publication);
+    return saveAsDirImpl(publication);
+}
+
+async function saveAsDirImpl(publication) {
     const pubRoot = getPublicationRoot();
+    const baseDir = savedPath
+        ? window.electronAPI.pathJoin(savedPath, "..")
+        : window.electronAPI.pathJoin(pubRoot, "..");
     let defaultPath = window.electronAPI.pathJoin(
-        pubRoot, "..", publication.title || "publication");
+        baseDir, publication.title || "publication");
     if (await window.electronAPI.pathExists(defaultPath))
-        defaultPath = window.electronAPI.pathJoin(pubRoot, "..");
+        defaultPath = baseDir;
     for (;;) {
         const dirResult = await window.electronAPI.showSaveDialog({
             title: "Save eBraille publication as...",
@@ -178,12 +210,33 @@ export async function saveAsPublication(publication) {
             continue;
         }
         savedPath = dirResult.filePath;
+        savedAsZip = false;
         await writeSave(publication, savedPath);
         return;
     }
 }
 
-async function writeSave(publication, outputDir) {
+async function saveAsZipImpl(publication) {
+    const pubRoot = getPublicationRoot();
+    const baseDir = savedPath
+        ? window.electronAPI.pathJoin(savedPath, "..")
+        : window.electronAPI.pathJoin(pubRoot, "..");
+    const defaultPath = window.electronAPI.pathJoin(
+        baseDir, (publication.title || "publication") + ".zip");
+    const result = await window.electronAPI.showSaveDialog({
+        title: "Save eBraille publication as ZIP...",
+        buttonLabel: "Save",
+        defaultPath,
+        filters: [{ name: "eBraille ZIP", extensions: ["zip"] }]
+    });
+    if (result.canceled)
+        return;
+    savedPath = result.filePath;
+    savedAsZip = true;
+    await writeZipSave(publication, savedPath);
+}
+
+async function writePublicationToDir(publication, outputDir) {
     const pubRoot = getPublicationRoot();
     if (pubRoot !== outputDir) {
         await window.electronAPI.removeDir(outputDir);
@@ -237,12 +290,33 @@ async function writeSave(publication, outputDir) {
         metaContent.nonTactile = nonTactilePaths;
     await window.electronAPI.writeFile(
         editorMetaPath, JSON.stringify(metaContent, null, 2));
+}
+
+async function writeSave(publication, outputDir) {
+    await writePublicationToDir(publication, outputDir);
+    const pubRoot = getPublicationRoot();
     const entryRelative = decodeURIComponent(
         window.location.pathname).substring(pubRoot.length);
     addRecentPublication(
         window.electronAPI.pathJoin(outputDir, entryRelative), publication.title);
     clearDirty();
     window.alert("Saved: " + outputDir);
+}
+
+async function writeZipSave(publication, destZip) {
+    const pubRoot = getPublicationRoot();
+    const tempDir = await window.electronAPI.createTempDir();
+    try {
+        await writePublicationToDir(publication, tempDir);
+        const opfRelative = decodeURIComponent(
+            publication.opfLocation.pathname).substring(pubRoot.length);
+        await window.electronAPI.createZip(tempDir, destZip, opfRelative);
+    } finally {
+        await window.electronAPI.removeDir(tempDir);
+    }
+    addRecentPublication(destZip, publication.title, true);
+    clearDirty();
+    window.alert("Saved: " + destZip);
 }
 
 async function updateOpf(publication, pubRoot, outputDir, modifications, tactileDir) {

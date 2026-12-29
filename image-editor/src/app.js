@@ -19,11 +19,17 @@ async function initApp() {
         return;
     }
     ensureEditorCSS();
-    await loadEditorState(publication);
+    const zipSource = sessionStorage.getItem("image-editor-zip-source");
+    sessionStorage.removeItem("image-editor-zip-source");
+    await loadEditorState(publication, { zipSource });
     clearDirty();
-    addRecentPublication(
-        decodeURIComponent(window.location.pathname), publication.title);
-    document.title = publication.title + " - " + getPublicationRoot();
+    if (zipSource)
+        addRecentPublication(zipSource, publication.title, true);
+    else
+        addRecentPublication(
+            decodeURIComponent(window.location.pathname), publication.title);
+    const pubPath = zipSource || getPublicationRoot();
+    document.title = publication.title + " - " + pubPath;
     createOverlay(publication);
     installKeyboard(publication);
     installPageLoader(publication);
